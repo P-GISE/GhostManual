@@ -36,18 +36,8 @@ jobs:
           node-version: 26.13.1
           cache: npm
       - run: npm ci
-      - name: Normalize measurement sources
-        run: npx biome check --write tests/performance/poll-*.ts tests/performance/team-read-fixture.ts tests/unit/poll-process.test.ts
-      - name: Retain normalized measurement sources
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: poll-formatted-${{ github.run_id }}
-          path: |
-            tests/performance/poll-*.ts
-            tests/performance/team-read-fixture.ts
-            tests/unit/poll-process.test.ts
-          retention-days: 1
+      - name: Check measurement sources
+        run: npx biome check tests/performance/poll-*.ts tests/performance/team-read-fixture.ts tests/unit/poll-process.test.ts
       - run: npx vitest run --project unit tests/unit/poll-process.test.ts
       - run: npm run build
       - run: npx playwright install chromium

@@ -6,8 +6,9 @@ it("reads process ticks after a comm containing spaces and parentheses", () => {
   fields[0] = "S";
   fields[11] = "250";
   fields[12] = "50";
-  expect(processCounters("42 (next (server)) " + fields.join(" "), "VmRSS:\t2048 kB\n", 100))
-    .toEqual({ cpuUs: 3000000, memoryBytes: 2097152, startTicks: 0 });
+  expect(
+    processCounters("42 (next (server)) " + fields.join(" "), "VmRSS:\t2048 kB\n", 100),
+  ).toEqual({ cpuUs: 3000000, memoryBytes: 2097152, startTicks: 0 });
 });
 it("reports one busy core as 100 percent and rejects invalid deltas", () => {
   expect(cpuPercent(1000, 1001000, 1000)).toBe(100);
