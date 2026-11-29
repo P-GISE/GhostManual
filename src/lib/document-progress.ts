@@ -32,6 +32,6 @@ export async function waitForDocument(
     const result = await readStatus(signal);
     signal.throwIfAborted();
     if (!documentPending(result.status)) return result;
-    delay = Math.min(delay * 2, 2000);
+    delay = Math.min(delay * 2, 1000);
   }
 }
