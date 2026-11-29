@@ -1,0 +1,23 @@
+name: Long completion regression
+on:
+  push:
+    branches: ["fix/long-document-completion"]
+permissions:
+  contents: read
+jobs:
+  security:
+    uses: ./.github/workflows/security-gate.yml
+  regression:
+    needs: ["security"]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 26.13.1
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run --project unit tests/unit/document-progress.test.ts

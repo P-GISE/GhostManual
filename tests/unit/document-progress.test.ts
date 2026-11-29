@@ -6,7 +6,7 @@ const status = (value: "queued" | "ready") => ({ revisionId, status: value });
 afterEach(() => {
   vi.useRealTimers();
 });
-it("uses 250,500,1000,2000ms capped delays and stops at terminal", async () => {
+it("uses 250,500,1000ms capped delays and stops at terminal", async () => {
   vi.useFakeTimers();
   const read = vi.fn().mockResolvedValue(status("queued"));
   const task = waitForDocument(read, new AbortController().signal);
@@ -14,14 +14,14 @@ it("uses 250,500,1000,2000ms capped delays and stops at terminal", async () => {
   expect(read).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);
   expect(read).toHaveBeenCalledTimes(1);
-  for (const [index, delay] of [500, 1000, 2000, 2000].entries()) {
+  for (const [index, delay] of [500, 1000, 1000, 1000].entries()) {
     await vi.advanceTimersByTimeAsync(delay - 1);
     expect(read).toHaveBeenCalledTimes(index + 1);
     await vi.advanceTimersByTimeAsync(1);
     expect(read).toHaveBeenCalledTimes(index + 2);
   }
   read.mockResolvedValue(status("ready"));
-  await vi.advanceTimersByTimeAsync(2000);
+  await vi.advanceTimersByTimeAsync(1000);
   expect(await task).toEqual(status("ready"));
   await vi.advanceTimersByTimeAsync(10000);
   expect(read).toHaveBeenCalledTimes(6);
@@ -82,4 +82,19 @@ it("stops on error instead of automatically retrying", async () => {
 it("rejects unknown status and malformed identity", () => {
   expect(() => documentStatusSchema.parse({ revisionId, status: "unknown" })).toThrow();
   expect(() => documentStatusSchema.parse({ revisionId: "invalid", status: "ready" })).toThrow();
+});
+
+it("cancels a timer after reaching the long-processing cap", async () => {
+  vi.useFakeTimers();
+  const controller = new AbortController();
+  const read = vi.fn().mockResolvedValue(status("queued"));
+  const task = waitForDocument(read, controller.signal).catch((error) => error);
+  await vi.advanceTimersByTimeAsync(1750);
+  expect(read).toHaveBeenCalledTimes(3);
+  expect(vi.getTimerCount()).toBe(1);
+  controller.abort();
+  expect((await task).name).toBe("AbortError");
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(read).toHaveBeenCalledTimes(3);
+  expect(vi.getTimerCount()).toBe(0);
 });
