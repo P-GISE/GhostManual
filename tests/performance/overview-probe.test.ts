@@ -209,119 +209,133 @@ it("measures authorized overview SQL without changing product queries", async ()
         let expectedPayload: string | undefined;
         for (let sample = 0; sample <= 30; sample++) {
           for (const reader of sample % 2 ? [...readers].reverse() : readers) {
-          const params = new URLSearchParams();
-          for (const [key, value] of Object.entries(condition.params))
-            if (value) params.set(key, value);
-          const { view, elapsedMs, statements } = await capture(actor.ctx, params, reader.read);
-          captured.set(reader.variant, statements);
-          const payload = JSON.stringify(view);
-          const payloadHash = createHash("sha256").update(payload).digest("hex");
-          expectedPayload ??= payloadHash;
-          expect(payloadHash, "Equivalent baseline/candidate response").toBe(expectedPayload);
-          expect(view.counts).toEqual(counts);
-          expect(view.teams.length).toBeLessThanOrEqual(20);
-          expect(view.teams.every((team) => allowed.includes(team.id))).toBe(true);
-          expect(view.teams.every((team) => !team.leadReady && !team.lead)).toBe(true);
-          expect(view.personal?.id === actor.ctx.workspaceId || view.personal === null).toBe(true);
-          const groups = [...view.teams, ...(view.personal ? [view.personal] : [])];
-          const works = groups.flatMap((team) => team.works);
-          const expectedTeams =
-            condition.label === "miss"
-              ? 0
-              : condition.label === "work_next" || condition.label === "late_search"
-                ? 1
-                : condition.label === "team_next"
-                  ? 5
-                  : Math.min(20, teamCount);
-          const expectedWorks =
-            condition.label === "miss"
-              ? 0
-              : condition.label === "work_next"
-                ? Math.min(10, perTeam - 10)
-                : condition.label === "late_search"
+            const params = new URLSearchParams();
+            for (const [key, value] of Object.entries(condition.params))
+              if (value) params.set(key, value);
+            const { view, elapsedMs, statements } = await capture(actor.ctx, params, reader.read);
+            captured.set(reader.variant, statements);
+            const payload = JSON.stringify(view);
+            const payloadHash = createHash("sha256").update(payload).digest("hex");
+            expectedPayload ??= payloadHash;
+            expect(payloadHash, "Equivalent baseline/candidate response").toBe(expectedPayload);
+            expect(view.counts).toEqual(counts);
+            expect(view.teams.length).toBeLessThanOrEqual(20);
+            expect(view.teams.every((team) => allowed.includes(team.id))).toBe(true);
+            expect(view.teams.every((team) => !team.leadReady && !team.lead)).toBe(true);
+            expect(view.personal?.id === actor.ctx.workspaceId || view.personal === null).toBe(
+              true,
+            );
+            const groups = [...view.teams, ...(view.personal ? [view.personal] : [])];
+            const works = groups.flatMap((team) => team.works);
+            const expectedTeams =
+              condition.label === "miss"
+                ? 0
+                : condition.label === "work_next" || condition.label === "late_search"
                   ? 1
                   : condition.label === "team_next"
-                    ? 60
-                    : condition.label === "search"
-                      ? expectedTeams * Math.min(10, perTeam / 6) + 2
-                      : condition.label === "published"
-                        ? expectedTeams * Math.min(10, perTeam / 3) + 4
-                        : expectedTeams * 10 + 10;
-          expect(view.teams).toHaveLength(expectedTeams);
-          expect(works).toHaveLength(expectedWorks);
-          expect(groups.every((team) => team.works.length <= 10)).toBe(true);
-          expect(view.personal?.works.every((work) => work.createdByName === null) ?? true).toBe(
-            true,
-          );
-          const matching =
-            condition.label === "search"
-              ? perTeam / 6
-              : condition.label === "todo"
-                ? (perTeam * 5) / 6
-                : condition.label === "published"
-                  ? perTeam / 3
-                  : perTeam;
-          if (condition.label !== "miss" && condition.label !== "late_search")
-            expect(
-              view.teams.every(
-                (team) => team.workCount === perTeam && team.matchingCount === matching,
-              ),
-            ).toBe(true);
-          if (condition.label === "miss") expect(works).toHaveLength(0);
-          if (condition.label === "search")
-            expect(works.every((work) => work.title.startsWith("MATCH"))).toBe(true);
-          if (condition.label === "late_search") {
-            expect(view.teams).toHaveLength(1);
-            expect(view.teams[0]?.id === allowed.at(-1)).toBe(true);
-            expect(works).toHaveLength(1);
-          }
-          if (condition.label === "team_next") {
-            expect(view.teams).toHaveLength(5);
-            expect(view.teams.every((team) => !first.teams.some((old) => old.id === team.id))).toBe(
+                    ? 5
+                    : Math.min(20, teamCount);
+            const expectedWorks =
+              condition.label === "miss"
+                ? 0
+                : condition.label === "work_next"
+                  ? Math.min(10, perTeam - 10)
+                  : condition.label === "late_search"
+                    ? 1
+                    : condition.label === "team_next"
+                      ? 60
+                      : condition.label === "search"
+                        ? expectedTeams * Math.min(10, perTeam / 6) + 2
+                        : condition.label === "published"
+                          ? expectedTeams * Math.min(10, perTeam / 3) + 4
+                          : expectedTeams * 10 + 10;
+            expect(view.teams).toHaveLength(expectedTeams);
+            expect(works).toHaveLength(expectedWorks);
+            expect(groups.every((team) => team.works.length <= 10)).toBe(true);
+            expect(view.personal?.works.every((work) => work.createdByName === null) ?? true).toBe(
               true,
             );
+            const matching =
+              condition.label === "search"
+                ? perTeam / 6
+                : condition.label === "todo"
+                  ? (perTeam * 5) / 6
+                  : condition.label === "published"
+                    ? perTeam / 3
+                    : perTeam;
+            if (condition.label !== "miss" && condition.label !== "late_search")
+              expect(
+                view.teams.every(
+                  (team) => team.workCount === perTeam && team.matchingCount === matching,
+                ),
+              ).toBe(true);
+            if (condition.label === "miss") expect(works).toHaveLength(0);
+            if (condition.label === "search")
+              expect(works.every((work) => work.title.startsWith("MATCH"))).toBe(true);
+            if (condition.label === "late_search") {
+              expect(view.teams).toHaveLength(1);
+              expect(view.teams[0]?.id === allowed.at(-1)).toBe(true);
+              expect(works).toHaveLength(1);
+            }
+            if (condition.label === "team_next") {
+              expect(view.teams).toHaveLength(5);
+              expect(
+                view.teams.every((team) => !first.teams.some((old) => old.id === team.id)),
+              ).toBe(true);
+            }
+            if (condition.label === "work_next")
+              expect(
+                works.every((work) => !firstTeam.works.some((old) => old.id === work.id)),
+              ).toBe(true);
+            expect(statements[6]?.rows).toBeLessThanOrEqual(22);
+            expect(statements[7]?.rows).toBe(1);
+            expect(statements[8]?.rows).toBeLessThanOrEqual(21);
+            expect(statements[9]?.rows).toBeLessThanOrEqual(231);
+            rows.push({
+              variant: reader.variant,
+              payloadHash,
+              profile,
+              condition: condition.label,
+              sample,
+              warmup: sample === 0,
+              elapsedMs,
+              jsonBytes: Buffer.byteLength(payload),
+              teams: view.teams.length,
+              works: works.length,
+              statements: statements.map(({ category, sql, ms, rows }) => ({
+                category,
+                sqlHash: createHash("sha256").update(sql).digest("hex"),
+                ms,
+                rows,
+              })),
+            });
           }
-          if (condition.label === "work_next")
-            expect(works.every((work) => !firstTeam.works.some((old) => old.id === work.id))).toBe(
-              true,
-            );
-          expect(statements[6]?.rows).toBeLessThanOrEqual(22);
-          expect(statements[7]?.rows).toBe(1);
-          expect(statements[8]?.rows).toBeLessThanOrEqual(21);
-          expect(statements[9]?.rows).toBeLessThanOrEqual(231);
-          rows.push({
-            variant: reader.variant,
-            payloadHash,
-            profile,
-            condition: condition.label,
-            sample,
-            warmup: sample === 0,
-            elapsedMs,
-            jsonBytes: Buffer.byteLength(payload),
-            teams: view.teams.length,
-            works: works.length,
-            statements: statements.map(({ category, sql, ms, rows }) => ({
-              category,
-              sqlHash: createHash("sha256").update(sql).digest("hex"),
-              ms,
-              rows,
-            })),
-          });
-        }
         }
         for (const reader of readers) {
           const statements = captured.get(reader.variant);
           if (!statements) throw new Error("Expected exact variant statements");
           const queries = await plans(actor.ctx, statements);
-          explanations.push({ profile, condition: condition.label, variant: reader.variant, queries });
-          if (reader.variant === "candidate" && profile === "paged" && condition.label === "first") {
+          explanations.push({
+            profile,
+            condition: condition.label,
+            variant: reader.variant,
+            queries,
+          });
+          if (
+            reader.variant === "candidate" &&
+            profile === "paged" &&
+            condition.label === "first"
+          ) {
             const revisions = await database.pool.query<{ n: number }>(
               "SELECT count(*)::int AS n FROM source_revisions",
             );
             const totalRevisions = revisions.rows[0]?.n;
             if (!totalRevisions) throw new Error("Expected seeded revisions");
-            const fullScanVisits = queries.find((query) => query.category === "works")?.nodes
-              .filter((node) => node.relation === "source_revisions" && node.type === "Seq Scan")
+            const fullScanVisits = queries
+              .find((query) => query.category === "works")
+              ?.nodes.filter(
+                (node) => node.relation === "source_revisions" && node.type === "Seq Scan",
+              )
               .reduce((sum, node) => sum + node.rowVisits + node.filteredVisits, 0);
             expect(fullScanVisits, "Bound repeated full revision scans").toBeDefined();
             expect(fullScanVisits).toBeLessThanOrEqual(totalRevisions * 2);
@@ -374,8 +388,18 @@ it("measures authorized overview SQL without changing product queries", async ()
         return {
           key,
           samples: samples.length,
-          p50Ms: samples.length ? percentile(samples.map((row) => row.elapsedMs), 0.5) : null,
-          p95Ms: samples.length ? percentile(samples.map((row) => row.elapsedMs), 0.95) : null,
+          p50Ms: samples.length
+            ? percentile(
+                samples.map((row) => row.elapsedMs),
+                0.5,
+              )
+            : null,
+          p95Ms: samples.length
+            ? percentile(
+                samples.map((row) => row.elapsedMs),
+                0.95,
+              )
+            : null,
         };
       });
       await writeFile(

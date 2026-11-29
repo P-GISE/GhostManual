@@ -421,7 +421,10 @@ it("keeps global overlapping status counts and paged personal work while searchi
 
 it("ranks each team's latest matching work while retaining historical questions and first uploader", async () => {
   const actor = await person();
-  const teams = [await createTeam(actor.ctx, "순위 가 팀"), await createTeam(actor.ctx, "순위 나 팀")];
+  const teams = [
+    await createTeam(actor.ctx, "순위 가 팀"),
+    await createTeam(actor.ctx, "순위 나 팀"),
+  ];
   const ids = teams.map((team) => team.id);
   await database.transaction(async (db) => {
     await db.query(
@@ -457,39 +460,49 @@ it("ranks each team's latest matching work while retaining historical questions 
   const first = await getOverview(actor.ctx);
   expect(first.counts).toEqual({ all: 46, todo: 46, published: 0 });
   expect(first.teams).toHaveLength(2);
-  expect(first.teams.every((team) => team.works.length===10 && team.nextWorkCursor!==null)).toBe(true);
+  expect(
+    first.teams.every((team) => team.works.length === 10 && team.nextWorkCursor !== null),
+  ).toBe(true);
   for (const team of teams) {
     for (const query of ["", "MATCH"]) {
-      const expected = (await pool.query<{ id: string }>(
-        `SELECT s.id FROM sources s JOIN source_revisions r ON r.source_id=s.id AND r.revision=2
+      const expected = (
+        await pool.query<{ id: string }>(
+          `SELECT s.id FROM sources s JOIN source_revisions r ON r.source_id=s.id AND r.revision=2
         WHERE s.workspace_id=$1 AND ($2='' OR r.title=$2)
         ORDER BY s.created_at DESC,s.id DESC`,
-        [team.id, query],
-      )).rows.map((row) => row.id);
+          [team.id, query],
+        )
+      ).rows.map((row) => row.id);
       expect(expected).toHaveLength(query ? 13 : 23);
       const seen: string[] = [];
       let cursor: string | null = null;
       do {
         const params = new URLSearchParams({ workspaceId: team.id, query, filter: "todo" });
-        if (cursor) params.set("afterWork",cursor);
-        const result = await getOverview(actor.ctx,params);
+        if (cursor) params.set("afterWork", cursor);
+        const result = await getOverview(actor.ctx, params);
         expect(result.counts).toEqual(first.counts);
         const group = result.teams[0];
         if (!group) throw new Error("Expected independent team page");
         expect(group.matchingCount).toBe(expected.length);
-        expect(group.works.map((work) => work.id)).toEqual(expected.slice(seen.length,seen.length+10));
+        expect(group.works.map((work) => work.id)).toEqual(
+          expected.slice(seen.length, seen.length + 10),
+        );
         for (const work of group.works) {
-          expect(work).toMatchObject({ revision: 2, createdByName: "최초 합성 작성자", openQuestions: 1 });
+          expect(work).toMatchObject({
+            revision: 2,
+            createdByName: "최초 합성 작성자",
+            openQuestions: 1,
+          });
           expect(work.title).not.toBe("HISTORY_ONLY");
         }
         seen.push(...group.works.map((work) => work.id));
-        cursor=group.nextWorkCursor;
-      } while(cursor);
+        cursor = group.nextWorkCursor;
+      } while (cursor);
       expect(seen).toEqual(expected);
       expect(new Set(seen).size).toBe(expected.length);
     }
   }
-  const oldOnly=await getOverview(actor.ctx,new URLSearchParams({query:"HISTORY_ONLY"}));
+  const oldOnly = await getOverview(actor.ctx, new URLSearchParams({ query: "HISTORY_ONLY" }));
   expect(oldOnly.teams).toEqual([]);
   expect(oldOnly.counts).toEqual(first.counts);
 });
