@@ -19,11 +19,8 @@ test("verified synthetic team accounts read small and large document bodies", as
   playwright,
 }) => {
   assertLatencyTarget(process.env);
-  const migrations = await pool.query<{ n: number; last: string }>(
-    "SELECT count(*)::int AS n,max(name) AS last FROM schema_migrations",
-  );
-  expect(migrations.rows[0]?.n).toBe(13);
-  expect(migrations.rows[0]?.last.startsWith("013_")).toBe(true);
+  pool.options.application_name = "ghostmanual-team-read-probe";
+  pool.options.statement_timeout = 5000;
   const rows: Row[] = [];
   const fixtures: {
     size: string;
@@ -37,8 +34,21 @@ test("verified synthetic team accounts read small and large document bodies", as
     memberRevoked401 = false;
   let failure: Error | undefined;
   let connectionsClosed = false;
+  let phase = "preflight_query";
+  let failureStage: string | null = null;
+  let preflightPassed = false;
+  let fixtureSetupStarted = false;
   let setup: Awaited<ReturnType<typeof teamFixture>> | undefined;
   try {
+    const migrations = await pool.query<{ n: number; last: string }>(
+      "SELECT count(*)::int AS n,max(name) AS last FROM schema_migrations",
+    );
+    phase = "preflight_schema";
+    expect(migrations.rows[0]?.n).toBe(13);
+    expect(migrations.rows[0]?.last.startsWith("013_")).toBe(true);
+    preflightPassed = true;
+    phase = "fixture_setup";
+    fixtureSetupStarted = true;
     setup = await teamFixture(playwright.request);
     expect(setup.contexts.map((ctx) => ctx.teamRole)).toEqual(["admin", "member", "member"]);
     expect(new Set(setup.contexts.map((ctx) => ctx.userId)).size).toBe(3);
@@ -83,6 +93,7 @@ test("verified synthetic team accounts read small and large document bodies", as
         await response?.dispose();
       }
     }
+    phase = "http_measurement";
     for (const document of documents) {
       for (const concurrency of [1, 3]) {
         for (let sample = 0; sample <= 30; sample++) {
@@ -105,6 +116,7 @@ test("verified synthetic team accounts read small and large document bodies", as
         }
       }
     }
+    phase = "permission_revocation";
     const admin = setup.contexts[0],
       removed = setup.contexts[2],
       document = documents[1];
@@ -119,15 +131,19 @@ test("verified synthetic team accounts read small and large document bodies", as
     completed = true;
   } catch {
     completed = false;
-    failure = new Error("Synthetic team measurement failed");
+    failureStage = phase;
+    failure = new Error("Synthetic team measurement failed: " + phase);
   } finally {
     try {
       if (setup) {
         await setup.cleanup();
         cleanupVerified = true;
+      } else if (!fixtureSetupStarted) {
+        cleanupVerified = true;
       }
     } catch {
       completed = false;
+      failureStage ??= "fixture_cleanup";
       failure ??= new Error("Synthetic cleanup failed");
     } finally {
       try {
@@ -135,6 +151,7 @@ test("verified synthetic team accounts read small and large document bodies", as
         connectionsClosed = true;
       } catch {
         completed = false;
+        failureStage ??= "connection_cleanup";
         failure ??= new Error("Synthetic connection cleanup failed");
       }
       const summary = ["small", "large"].flatMap((size) =>
@@ -187,6 +204,9 @@ test("verified synthetic team accounts read small and large document bodies", as
             completed: completed && cleanupVerified && connectionsClosed,
             connectionsClosed,
             cleanupVerified,
+            failureStage,
+            preflightPassed,
+            fixtureSetupStarted,
             memberRevoked401,
             commit: process.env["GITHUB_SHA"],
             run: process.env["GITHUB_RUN_ID"],
