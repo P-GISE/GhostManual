@@ -283,11 +283,20 @@ it("measures authorized overview SQL without changing product queries", async ()
             })),
           });
         }
-        explanations.push({
-          profile,
-          condition: condition.label,
-          queries: await plans(actor.ctx, captured),
-        });
+        const queries = await plans(actor.ctx, captured);
+        explanations.push({ profile, condition: condition.label, queries });
+        if (profile === "paged" && condition.label === "first") {
+          const revisions = await database.pool.query<{ n: number }>(
+            "SELECT count(*)::int AS n FROM source_revisions",
+          );
+          const totalRevisions = revisions.rows[0]?.n;
+          if (!totalRevisions) throw new Error("Expected seeded revisions");
+          const fullScanVisits = queries.find((query) => query.category === "works")?.nodes
+            .filter((node) => node.relation === "source_revisions" && node.type === "Seq Scan")
+            .reduce((sum, node) => sum + node.rowVisits, 0);
+          expect(fullScanVisits, "Bound repeated full revision scans").toBeDefined();
+          expect(fullScanVisits).toBeLessThanOrEqual(totalRevisions * 2);
+        }
       }
       await fixture.cleanup();
       fixture = undefined;
