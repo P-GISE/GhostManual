@@ -1,7 +1,7 @@
 name: Overview SQL measurement
 on:
   push:
-    branches: ["test/overview-sql-probe"]
+    branches: ["chore/overview-sql-probe"]
 permissions:
   contents: read
 jobs:

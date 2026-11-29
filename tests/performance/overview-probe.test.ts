@@ -12,13 +12,27 @@ import { summarizeOverviewPlan } from "./overview-plan.ts";
 
 type Statement = { category: string; sql: string; values: unknown[]; ms: number; rows: number };
 type Sample = {
-  profile: string; condition: string; sample: number; warmup: boolean;
-  elapsedMs: number; jsonBytes: number; teams: number; works: number;
+  profile: string;
+  condition: string;
+  sample: number;
+  warmup: boolean;
+  elapsedMs: number;
+  jsonBytes: number;
+  teams: number;
+  works: number;
   statements: { category: string; sqlHash: string; ms: number; rows: number }[];
 };
 const categories = [
-  "isolation", "timeout", "workspace_lock", "user_lock", "session_lock",
-  "lead_policy", "spaces", "counts", "statistics", "works",
+  "isolation",
+  "timeout",
+  "workspace_lock",
+  "user_lock",
+  "session_lock",
+  "lead_policy",
+  "spaces",
+  "counts",
+  "statistics",
+  "works",
 ];
 function category(sql: string) {
   if (sql.startsWith("SET TRANSACTION")) return "isolation";
@@ -37,20 +51,27 @@ async function capture(ctx: SessionContext, params: URLSearchParams) {
   const statements: Statement[] = [];
   const original = database.transaction;
   const spy = vi.spyOn(database, "transaction").mockImplementation((work) =>
-    original((client) => work(new Proxy(client, {
-      get(target, key) {
-        if (key !== "query") return Reflect.get(target, key);
-        return async (sql: string, values?: unknown[]) => {
-          const start = performance.now();
-          const result = await target.query(sql, values);
-          statements.push({
-            category: category(sql), sql, values: values ?? [],
-            ms: performance.now() - start, rows: result.rowCount ?? 0,
-          });
-          return result;
-        };
-      },
-    }))),
+    original((client) =>
+      work(
+        new Proxy(client, {
+          get(target, key) {
+            if (key !== "query") return Reflect.get(target, key);
+            return async (sql: string, values?: unknown[]) => {
+              const start = performance.now();
+              const result = await target.query(sql, values);
+              statements.push({
+                category: category(sql),
+                sql,
+                values: values ?? [],
+                ms: performance.now() - start,
+                rows: result.rowCount ?? 0,
+              });
+              return result;
+            };
+          },
+        }),
+      ),
+    ),
   );
   try {
     const start = performance.now();
@@ -58,7 +79,9 @@ async function capture(ctx: SessionContext, params: URLSearchParams) {
     const elapsedMs = performance.now() - start;
     expect(statements.map((entry) => entry.category)).toEqual(categories);
     return { view, elapsedMs, statements };
-  } finally { spy.mockRestore(); }
+  } finally {
+    spy.mockRestore();
+  }
 }
 async function plans(ctx: SessionContext, statements: Statement[]) {
   return database.transaction(async (db) => {
@@ -68,7 +91,8 @@ async function plans(ctx: SessionContext, statements: Statement[]) {
     const result = [];
     for (const statement of statements.slice(6)) {
       const explained = await db.query<{ "QUERY PLAN": unknown }>(
-        "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + statement.sql, statement.values,
+        "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + statement.sql,
+        statement.values,
       );
       result.push({
         category: statement.category,
@@ -80,15 +104,25 @@ async function plans(ctx: SessionContext, statements: Statement[]) {
   });
 }
 const provenance = [
-  "src/lib/overview.ts", "src/lib/db.ts", "src/lib/session.ts", "src/lib/team-lead.ts",
-  "tests/performance/overview-probe.test.ts", "tests/performance/overview-fixture.ts",
-  "tests/performance/overview-plan.ts", "tests/performance/latency-metrics.ts",
-  "tests/performance/overview.config.ts", "tests/performance/setup-latency.ts",
+  "src/lib/overview.ts",
+  "src/lib/db.ts",
+  "src/lib/session.ts",
+  "src/lib/team-lead.ts",
+  "tests/performance/overview-probe.test.ts",
+  "tests/performance/overview-fixture.ts",
+  "tests/performance/overview-plan.ts",
+  "tests/performance/latency-metrics.ts",
+  "tests/performance/overview.config.ts",
+  "tests/performance/setup-latency.ts",
 ];
 it("measures authorized overview SQL without changing product queries", async () => {
   assertLatencyTarget(process.env);
   const rows: Sample[] = [];
-  const explanations: { profile: string; condition: string; queries: Awaited<ReturnType<typeof plans>> }[] = [];
+  const explanations: {
+    profile: string;
+    condition: string;
+    queries: Awaited<ReturnType<typeof plans>>;
+  }[] = [];
   let fixture: Awaited<ReturnType<typeof overviewFixture>> | undefined;
   let completed = false;
   let cleanupVerified = false;
@@ -96,18 +130,24 @@ it("measures authorized overview SQL without changing product queries", async ()
   let phase = "preflight";
   let failureStage: string | null = null;
   let errorName: string | null = null;
+  let failure: unknown;
   let migrationHash = "";
   try {
     database.pool.options.application_name = "ghostmanual-overview-probe";
     database.pool.options.statement_timeout = 5000;
-    const names = (await database.pool.query<{ name: string }>(
-      "SELECT name FROM schema_migrations ORDER BY name",
-    )).rows.map((row) => row.name);
+    const names = (
+      await database.pool.query<{ name: string }>(
+        "SELECT name FROM schema_migrations ORDER BY name",
+      )
+    ).rows.map((row) => row.name);
     expect(names).toHaveLength(13);
     expect(names.every((name) => Number(name.slice(0, 3)) <= 13)).toBe(true);
     migrationHash = createHash("sha256").update(JSON.stringify(names)).digest("hex");
     await assertOverviewEmpty();
-    for (const [profile, teamCount, perTeam] of [["small", 3, 12], ["paged", 25, 60]] as const) {
+    for (const [profile, teamCount, perTeam] of [
+      ["small", 3, 12],
+      ["paged", 25, 60],
+    ] as const) {
       phase = "fixture_" + profile;
       fixture = await overviewFixture();
       const { actor, stranger } = fixture;
@@ -126,7 +166,7 @@ it("measures authorized overview SQL without changing product queries", async ()
       );
       const first = await getOverview(actor.ctx);
       const expectedAll = teamCount * perTeam + 12;
-      const counts = { all: expectedAll, todo: expectedAll * 5 / 6, published: expectedAll / 3 };
+      const counts = { all: expectedAll, todo: (expectedAll * 5) / 6, published: expectedAll / 3 };
       expect(first.counts).toEqual(counts);
       const firstTeam = first.teams[0];
       if (!firstTeam?.nextWorkCursor) throw new Error("Expected work page cursor");
@@ -136,18 +176,24 @@ it("measures authorized overview SQL without changing product queries", async ()
         { label: "miss", params: { query: "no_such_synthetic_title" } },
         { label: "todo", params: { filter: "todo" } },
         { label: "published", params: { filter: "published" } },
-        { label: "work_next", params: { workspaceId: firstTeam.id, afterWork: firstTeam.nextWorkCursor } },
-        ...(first.nextTeamCursor ? [
-          { label: "team_next", params: { afterTeam: first.nextTeamCursor } },
-          { label: "late_search", params: { query: "late_only" } },
-        ] : []),
+        {
+          label: "work_next",
+          params: { workspaceId: firstTeam.id, afterWork: firstTeam.nextWorkCursor },
+        },
+        ...(first.nextTeamCursor
+          ? [
+              { label: "team_next", params: { afterTeam: first.nextTeamCursor } },
+              { label: "late_search", params: { query: "late_only" } },
+            ]
+          : []),
       ];
       for (const condition of cases) {
         phase = profile + "_" + condition.label;
         let captured: Statement[] = [];
         for (let sample = 0; sample <= 30; sample++) {
           const params = new URLSearchParams();
-          for (const [key, value] of Object.entries(condition.params)) if (value) params.set(key, value);
+          for (const [key, value] of Object.entries(condition.params))
+            if (value) params.set(key, value);
           const { view, elapsedMs, statements } = await capture(actor.ctx, params);
           captured = statements;
           expect(view.counts).toEqual(counts);
@@ -158,14 +204,26 @@ it("measures authorized overview SQL without changing product queries", async ()
           const groups = [...view.teams, ...(view.personal ? [view.personal] : [])];
           const works = groups.flatMap((team) => team.works);
           expect(groups.every((team) => team.works.length <= 10)).toBe(true);
-          expect(view.personal?.works.every((work) => work.createdByName === null) ?? true).toBe(true);
-          const matching = condition.label === "search" ? perTeam / 6 :
-            condition.label === "todo" ? perTeam * 5 / 6 :
-            condition.label === "published" ? perTeam / 3 : perTeam;
+          expect(view.personal?.works.every((work) => work.createdByName === null) ?? true).toBe(
+            true,
+          );
+          const matching =
+            condition.label === "search"
+              ? perTeam / 6
+              : condition.label === "todo"
+                ? (perTeam * 5) / 6
+                : condition.label === "published"
+                  ? perTeam / 3
+                  : perTeam;
           if (condition.label !== "miss" && condition.label !== "late_search")
-            expect(view.teams.every((team) => team.workCount === perTeam && team.matchingCount === matching)).toBe(true);
+            expect(
+              view.teams.every(
+                (team) => team.workCount === perTeam && team.matchingCount === matching,
+              ),
+            ).toBe(true);
           if (condition.label === "miss") expect(works).toHaveLength(0);
-          if (condition.label === "search") expect(works.every((work) => work.title.startsWith("MATCH"))).toBe(true);
+          if (condition.label === "search")
+            expect(works.every((work) => work.title.startsWith("MATCH"))).toBe(true);
           if (condition.label === "late_search") {
             expect(view.teams).toHaveLength(1);
             expect(view.teams[0]?.id === allowed.at(-1)).toBe(true);
@@ -173,23 +231,40 @@ it("measures authorized overview SQL without changing product queries", async ()
           }
           if (condition.label === "team_next") {
             expect(view.teams).toHaveLength(5);
-            expect(view.teams.every((team) => !first.teams.some((old) => old.id === team.id))).toBe(true);
+            expect(view.teams.every((team) => !first.teams.some((old) => old.id === team.id))).toBe(
+              true,
+            );
           }
           if (condition.label === "work_next")
-            expect(works.every((work) => !firstTeam.works.some((old) => old.id === work.id))).toBe(true);
+            expect(works.every((work) => !firstTeam.works.some((old) => old.id === work.id))).toBe(
+              true,
+            );
           expect(statements[6]?.rows).toBeLessThanOrEqual(22);
           expect(statements[7]?.rows).toBe(1);
           expect(statements[8]?.rows).toBeLessThanOrEqual(21);
           expect(statements[9]?.rows).toBeLessThanOrEqual(231);
           rows.push({
-            profile, condition: condition.label, sample, warmup: sample === 0, elapsedMs,
-            jsonBytes: Buffer.byteLength(JSON.stringify(view)), teams: view.teams.length, works: works.length,
+            profile,
+            condition: condition.label,
+            sample,
+            warmup: sample === 0,
+            elapsedMs,
+            jsonBytes: Buffer.byteLength(JSON.stringify(view)),
+            teams: view.teams.length,
+            works: works.length,
             statements: statements.map(({ category, sql, ms, rows }) => ({
-              category, sqlHash: createHash("sha256").update(sql).digest("hex"), ms, rows,
+              category,
+              sqlHash: createHash("sha256").update(sql).digest("hex"),
+              ms,
+              rows,
             })),
           });
         }
-        explanations.push({ profile, condition: condition.label, queries: await plans(actor.ctx, captured) });
+        explanations.push({
+          profile,
+          condition: condition.label,
+          queries: await plans(actor.ctx, captured),
+        });
       }
       await fixture.cleanup();
       fixture = undefined;
@@ -199,42 +274,98 @@ it("measures authorized overview SQL without changing product queries", async ()
   } catch (error) {
     failureStage = phase;
     errorName = error instanceof Error ? error.name : "Unknown";
-    throw error;
+    failure = error;
   } finally {
     try {
       if (fixture) await fixture.cleanup();
       await assertOverviewEmpty();
-      const after = (await database.pool.query<{ name: string }>(
-        "SELECT name FROM schema_migrations ORDER BY name",
-      )).rows.map((row) => row.name);
+      const after = (
+        await database.pool.query<{ name: string }>(
+          "SELECT name FROM schema_migrations ORDER BY name",
+        )
+      ).rows.map((row) => row.name);
       expect(createHash("sha256").update(JSON.stringify(after)).digest("hex")).toBe(migrationHash);
       cleanupVerified = true;
+    } catch (error) {
+      if (!failure) {
+        failure = error;
+        failureStage = "cleanup";
+        errorName = error instanceof Error ? error.name : "Unknown";
+      }
     } finally {
       const closed = await Promise.allSettled([database.pool.end()]);
       connectionsClosed = closed.every((result) => result.status === "fulfilled");
-      const sourceHashes = Object.fromEntries(await Promise.all(provenance.map(async (path) =>
-        [path, createHash("sha256").update(await readFile(path)).digest("hex")],
-      )));
-      const summary = [...new Set(rows.map((row) => row.profile + "/" + row.condition))].map((key) => {
-        const samples = rows.filter((row) => !row.warmup && row.profile + "/" + row.condition === key);
-        return {
-          key, samples: samples.length,
-          p50Ms: samples.length ? percentile(samples.map((row) => row.elapsedMs), 0.5) : null,
-          p95Ms: samples.length ? percentile(samples.map((row) => row.elapsedMs), 0.95) : null,
-        };
-      });
-      await writeFile("overview-probe.json", JSON.stringify({
-        schema: 1, completed, cleanupVerified, connectionsClosed, failureStage, errorName,
-        commit: process.env["GITHUB_SHA"], run: process.env["GITHUB_RUN_ID"],
-        node: process.version, cpuCount: cpus().length, cpuModel: cpus()[0]?.model,
-        migrationHash, sourceHashes, rows, summary, explanations,
-        boundary: "getOverview start to commit and JS return; includes pool, auth and trace overhead; no HTTP/browser",
-        statements: "10 observed transaction-callback calls; BEGIN/COMMIT outside proxy excluded from per-statement list",
-        sampling: "1 warmup plus30 samples per case; fixed small->paged/case order, ANALYZE before each profile, EXPLAIN after each case",
-        fixture: "Bulk SQL synthetic3x12/25x60 plus own12 and excluded data; not a creation-quota test",
-        limits: "001-013 only; single account, no concurrent users/OCR/production/cold-cache claim; root buffers inclusive, node visits not unique sources",
-      }, null, 2));
-      if (!cleanupVerified || !connectionsClosed) throw new Error("Overview probe cleanup incomplete");
+      const sourceHashes = Object.fromEntries(
+        await Promise.all(
+          provenance.map(async (path) => [
+            path,
+            createHash("sha256")
+              .update(await readFile(path))
+              .digest("hex"),
+          ]),
+        ),
+      );
+      const summary = [...new Set(rows.map((row) => row.profile + "/" + row.condition))].map(
+        (key) => {
+          const samples = rows.filter(
+            (row) => !row.warmup && row.profile + "/" + row.condition === key,
+          );
+          return {
+            key,
+            samples: samples.length,
+            p50Ms: samples.length
+              ? percentile(
+                  samples.map((row) => row.elapsedMs),
+                  0.5,
+                )
+              : null,
+            p95Ms: samples.length
+              ? percentile(
+                  samples.map((row) => row.elapsedMs),
+                  0.95,
+                )
+              : null,
+          };
+        },
+      );
+      await writeFile(
+        "overview-probe.json",
+        JSON.stringify(
+          {
+            schema: 1,
+            completed: completed && cleanupVerified && connectionsClosed,
+            cleanupVerified,
+            connectionsClosed,
+            failureStage,
+            errorName,
+            commit: process.env["GITHUB_SHA"],
+            run: process.env["GITHUB_RUN_ID"],
+            node: process.version,
+            cpuCount: cpus().length,
+            cpuModel: cpus()[0]?.model,
+            migrationHash,
+            sourceHashes,
+            rows,
+            summary,
+            explanations,
+            boundary:
+              "getOverview start to commit and JS return; includes pool, auth and trace overhead; no HTTP/browser",
+            statements:
+              "10 observed transaction-callback calls; BEGIN/COMMIT outside proxy excluded from per-statement list",
+            sampling:
+              "1 warmup plus30 samples per case; fixed small->paged/case order, ANALYZE before each profile, EXPLAIN after each case",
+            fixture:
+              "Bulk SQL synthetic3x12/25x60 plus own12 and excluded data; not a creation-quota test",
+            limits:
+              "001-013 only; single account, no concurrent users/OCR/production/cold-cache claim; root buffers inclusive, node visits not unique sources",
+          },
+          null,
+          2,
+        ),
+      );
     }
   }
+  if (failure) throw failure;
+  expect(cleanupVerified).toBe(true);
+  expect(connectionsClosed).toBe(true);
 }, 120000);

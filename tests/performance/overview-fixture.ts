@@ -12,8 +12,8 @@ export async function overviewFixture() {
   async function cleanup() {
     try {
       await transaction(async (db) => {
-      for (const id of [...teams, ...homes]) await removeWorkspace(db, id);
-      await db.query("DELETE FROM users WHERE id=ANY($1::uuid[])", [users]);
+        for (const id of [...teams, ...homes]) await removeWorkspace(db, id);
+        await db.query("DELETE FROM users WHERE id=ANY($1::uuid[])", [users]);
       });
     } finally {
       rmSync(mail, { recursive: true, force: true });
@@ -43,11 +43,12 @@ export async function overviewFixture() {
           SELECT unnest($1::uuid[]),$2,'admin'`,
           [ids, stranger.ctx.userId],
         );
-        if (joined) await db.query(
-          `INSERT INTO workspace_members(workspace_id,user_id,role)
+        if (joined)
+          await db.query(
+            `INSERT INTO workspace_members(workspace_id,user_id,role)
           SELECT unnest($1::uuid[]),$2,'member'`,
-          [ids, actor.ctx.userId],
-        );
+            [ids, actor.ctx.userId],
+          );
         return ids;
       });
       teams.push(...ids);

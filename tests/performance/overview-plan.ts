@@ -30,11 +30,16 @@ const node: z.ZodType<Node> = z.lazy(() =>
   }),
 );
 export function summarizeOverviewPlan(input: unknown) {
-  const [plan] = z.array(z.object({
-    Plan: node,
-    "Planning Time": number,
-    "Execution Time": number,
-  })).length(1).parse(input);
+  const [plan] = z
+    .array(
+      z.object({
+        Plan: node,
+        "Planning Time": number,
+        "Execution Time": number,
+      }),
+    )
+    .length(1)
+    .parse(input);
   if (!plan) throw new Error("Expected one plan");
   const nodes: {
     depth: number;
