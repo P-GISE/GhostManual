@@ -36,18 +36,8 @@ jobs:
           node-version: 26.13.1
           cache: npm
       - run: npm ci
-      - name: Normalize measurement source
-        run: npx biome check --write tests/performance/overview-*.ts tests/performance/overview.config.ts tests/unit/overview-plan.test.ts
-      - name: Retain normalized source during bootstrap
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: overview-source-${{ github.run_id }}
-          path: |
-            tests/performance/overview-*.ts
-            tests/performance/overview.config.ts
-            tests/unit/overview-plan.test.ts
-          retention-days: 7
+      - name: Check committed measurement source
+        run: npx biome check tests/performance/overview-*.ts tests/performance/overview.config.ts tests/unit/overview-plan.test.ts
       - run: npm run typecheck
       - run: npx vitest run --project unit tests/unit/overview-plan.test.ts
       - run: node --input-type=module -e 'import setup from "./tests/performance/setup-latency.ts"; await setup()'

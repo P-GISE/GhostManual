@@ -15,13 +15,13 @@
 - callback SQL10개(SET2/권한3/flag1/데이터4)와 callback 밖 BEGIN/COMMIT을 구분한다. rowCount와 scan/loop는 구분하며 부모/자식 행·buffer를 합산하지 않는다.
 
 ## Steps
-- [ ] #131 병합 후 CI·자동배포 skipped 확인, 가이드4개 최신화.
-- [ ] 기존 fixture/계측 seam 검토, 소형3팀×12업무와 대형25팀×60업무 + 개인/비소속/만료 경계를 직접 합성 SQL로 준비. 생성 API quota 시험이 아님을 명시.
-- [ ] clean published·open question·needs_review·draft changed·unpublished·no manual의6상태를 균등 생성. global counts는 filter와 독립이고 todo/published는 겹침을 검증.
-- [ ] 첫 화면/search/todo/published/다음팀/다음업무 사례별 준비1+30회. 실제 SQL 개수/rowCount/쿼리별시간·함수 p50/p95·JSON bytes 기록.
-- [ ] 동일 데이터/조건의 실제 캡처 SELECT4개를 별도 EXPLAIN. 노드별 rows×loops 및 root buffer·planning/execution time만 허용 필드로 저장.
-- [ ] 보고서 cardinality·분위수·소스 해시·001~013 유지·fixture/연결 정리 후검사 및 실패 경로 검사.
+- [x] #131 병합 후 CI·자동배포 skipped 확인, 가이드4개 최신화.
+- [x] 기존 fixture/계측 seam 검토, 소형3팀×12업무와 대형25팀×60업무 + 개인/비소속/만료 경계를 직접 합성 SQL로 준비. 생성 API quota 시험이 아님을 명시.
+- [x] clean published·open question·needs_review·draft changed·unpublished·no manual의6상태를 균등 생성. global counts는 filter와 독립이고 todo/published는 겹침을 검증.
+- [x] 첫 화면/search/todo/published/다음팀/다음업무 사례별 준비1+30회. 실제 SQL 개수/rowCount/쿼리별시간·함수 p50/p95·JSON bytes 기록.
+- [x] 동일 데이터/조건의 실제 캡처 SELECT4개를 별도 EXPLAIN. 노드별 rows×loops 및 root buffer·planning/execution time만 허용 필드로 저장.
+- [x] 보고서 cardinality·분위수·소스 해시·001~013 유지·fixture/연결 정리 후검사 및 실패 경로 검사.
 - [ ] 집중 CI+전체 CI와 독립 코드 검토. 수치를 PR/가이드에 남기고 새 PR은 초안 유지.
 
-## Ruling
-팀 DB 제약은 team_name이 있으면 expires_at=infinity를 요구한다. 만료 팀 fixture는 유효한 데이터가 아니므로 제약을 약화하지 않고 제외한다. 타인 개인·미가입 팀 경계는 실제 형태로 유지한다.
+## Ruling 및 실행 기록
+팀은 expires_at=infinity DB 제약이 있으므로 만료 팀 fixture를 제외했다. 제약을 바꾸지 않는다. 첫 성공46279947365:434표본/14조건/56계획·실패 보고/정리 통과. root 분위수/원시 artifact/source5개 동일 대조. 최종 workflow는 check-only로 고정하며 최신 CI·검토는 PR132를 따른다.
