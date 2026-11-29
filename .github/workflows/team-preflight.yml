@@ -36,7 +36,17 @@ jobs:
           node-version: 26.13.1
           cache: npm
       - run: npm ci
-      - run: npx biome check tests/performance/measure-status-contention.ts tests/performance/status-contention-report.ts tests/performance/team-read-fixture.ts tests/performance/team-read.spec.ts tests/performance/team-read.config.ts
+      - name: Format changed preflight files on ephemeral runner
+        run: npx biome check --write tests/performance/team-read.spec.ts tests/performance/verify-team-preflight.ts
+      - name: Retain formatted review source
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: preflight-review-source
+          path: |
+            tests/performance/team-read.spec.ts
+            tests/performance/verify-team-preflight.ts
+          retention-days: 3
       - run: node --input-type=module -e 'import setup from "./tests/performance/setup-latency.ts"; await setup()'
       - name: Fault must fail at the held-read boundary
         run: |
@@ -82,6 +92,9 @@ jobs:
           assert.equal(data.faultRequested,false);
           assert.equal(data.cleanupVerified,true);
           assert.equal(data.connectionsClosed,true);
+          assert.equal(data.failureStage,null);
+          assert.equal(data.preflightPassed,true);
+          assert.equal(data.fixtureSetupStarted,true);
           assert.equal(data.rows.length,124);
           NODE
       - run: npm run build

@@ -21,7 +21,7 @@
 - controller가 다른 예상하지 않은 실패를 통과로 보지 않고 child의 정확한phase와1개 실패를 확인하는가.
 
 ### Task 1: 실제 사전 검사 실패 RED
-- [ ] 기존 team-read로 스키마 기록 불일치를 주입해 보고서 누락을 관측한다.
+- [x] 기존 team-read에서 스키마 기록 누락 후 보고서가 생성되지 않는 RED46247556860를 확인했다.
 - [ ] controller의 metadata 변경·finally 복구와 최대60초 child timeout을 확인한다.
 
 ### Task 2: 최소 수정과 GREEN

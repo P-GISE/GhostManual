@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import pg from "pg";
@@ -12,8 +13,8 @@ const cases: Record<string, unknown>[] = [];
 let completed = false;
 await db.connect();
 try {
-  const backup = (await db.query<{ name: string; applied_at: Date }>(
-    "SELECT name,applied_at FROM schema_migrations WHERE name LIKE '013_%'")).rows[0];
+  const backup = (await db.query<{ name: string; applied_at: string }>(
+    "SELECT name,applied_at::text AS applied_at FROM schema_migrations WHERE name LIKE '013_%'")).rows[0];
   if (!backup) throw new Error("Expected dedicated DB013");
   for (const fault of ["preflight_schema", "preflight_query"]) {
     let changed = false;
@@ -40,6 +41,7 @@ try {
         group.samples === 0 && group.p50Ms === null && group.p95Ms === null));
       const result = JSON.parse(child.stdout);
       assert.equal(result.stats.unexpected, 1);
+      assert.equal(result.errors.length, 0);
       const specs = (suite: { specs?: { tests: { results: { error?: { message: string } }[] }[] }[]; suites?: unknown[] }): { tests: { results: { error?: { message: string } }[] }[] }[] =>
         [...(suite.specs ?? []), ...(suite.suites ?? []).flatMap((entry) => specs(entry as typeof suite))];
       const tests = result.suites.flatMap(specs).flatMap((spec: { tests: unknown[] }) => spec.tests);
@@ -70,11 +72,15 @@ try {
     "SELECT count(*)::int AS n,max(name) AS last FROM schema_migrations");
   assert.equal(restored.rows[0]?.n, 13);
   assert(restored.rows[0]?.last.startsWith("013_"));
+  const exact = await db.query<{ stamp: string }>("SELECT applied_at::text AS stamp FROM schema_migrations WHERE name=$1", [backup.name]);
+  assert.equal(exact.rows[0]?.stamp, backup.applied_at);
   completed = true;
 } finally {
   await db.end();
   writeFileSync("preflight-faults.json", JSON.stringify({
     schema: 1, completed, commit: process.env["GITHUB_SHA"], run: process.env["GITHUB_RUN_ID"],
+    harnessHashes: Object.fromEntries(["tests/performance/verify-team-preflight.ts", "tests/performance/team-read.spec.ts"].map((path) =>
+      [path,createHash("sha256").update(readFileSync(path)).digest("hex")])),
     cases, scope: "Dedicated DB013 metadata fault injection only; no migration SQL applied",
   }, null, 2));
 }
