@@ -46,7 +46,7 @@ test("verified synthetic team accounts read small and large document bodies", as
       memberClient = setup.clients[2];
     if (!primary || !memberClient || setup.clients.length !== 3)
       throw new Error("Expected three HTTP contexts");
-    const documents = [];
+    const documents: Awaited<ReturnType<typeof documentFixture>>[] = [];
     for (const [size, blocks] of [
       ["small", 10],
       ["large", 2000],

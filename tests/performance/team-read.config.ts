@@ -4,6 +4,6 @@ import base from "./playwright.config.ts";
 export default defineConfig({
   ...base,
   testMatch: "team-read.spec.ts",
-  globalSetup: undefined,
+  globalSetup: [],
   timeout: 180000,
 });
