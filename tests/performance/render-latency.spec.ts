@@ -4,7 +4,7 @@ import { cpus } from "node:os";
 import { expect, test } from "@playwright/test";
 import { pool } from "../../src/lib/db.ts";
 import { assertLatencyTarget, percentile } from "./latency-metrics.ts";
-import { frames, measureCompletion, type MeasurementRow } from "./render-completion.ts";
+import { frames, type MeasurementRow, measureCompletion } from "./render-completion.ts";
 import { documentFixture, teamFixture } from "./team-read-fixture.ts";
 
 test("actual synthetic document layout and delayed completion", async ({ playwright, browser }) => {

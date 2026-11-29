@@ -42,8 +42,7 @@ export async function measureCompletion(
     expect(pending.status()).toBe(409);
     await pending.dispose();
     const job = await claimDocumentJob();
-    if (!job || job.revisionId !== saved.revisionId)
-      throw new Error("Expected exact pending job");
+    if (!job || job.revisionId !== saved.revisionId) throw new Error("Expected exact pending job");
     const claimed = performance.now();
     const parsed = await extractDocument(job.format, job.bytes);
     expect(parsed.status).toBe("ready");
