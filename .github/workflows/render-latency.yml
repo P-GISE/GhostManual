@@ -36,8 +36,8 @@ jobs:
           node-version: 26.13.1
           cache: npm
       - run: npm ci
-      - name: Normalize measurement sources
-        run: npx biome check --write tests/performance/render-latency.spec.ts tests/performance/render-latency.config.ts tests/performance/team-read-fixture.ts
+      - name: Check measurement sources
+        run: npx biome check tests/performance/render-latency.spec.ts tests/performance/render-completion.ts tests/performance/render-latency.config.ts tests/performance/team-read-fixture.ts
       - run: npm run build
       - run: npx playwright install chromium
       - name: Measure actual browser rendering and delayed completion
@@ -52,6 +52,7 @@ jobs:
           assert.equal(data.completed,true);
           assert.equal(data.cleanupVerified,true);
           assert.equal(data.connectionsClosed,true);
+          assert.equal(data.browserClosed,true);
           assert.equal(data.commit,process.env.GITHUB_SHA);
           assert.equal(data.rows.length,93);
           assert.equal(data.rows.filter(row=>row.warmup).length,3);
@@ -80,8 +81,5 @@ jobs:
             render-latency.json
             render-small.png
             render-large.png
-            tests/performance/render-latency.spec.ts
-            tests/performance/render-latency.config.ts
-            tests/performance/team-read-fixture.ts
           retention-days: 7
           if-no-files-found: warn
