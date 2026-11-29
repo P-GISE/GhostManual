@@ -14,6 +14,7 @@ export async function teamFixture(request: APIRequest) {
     homes: string[] = [],
     clients: APIRequestContext[] = [];
   let teamId: string | undefined;
+  let browserToken = "";
   async function cleanup() {
     const closed = await Promise.allSettled(clients.map((client) => client.dispose()));
     await transaction(async (db) => {
@@ -58,6 +59,7 @@ export async function teamFixture(request: APIRequest) {
     const contexts = [];
     for (const person of people) {
       const switched = await switchWorkspace(person.token, team.id);
+      if (!browserToken) browserToken = switched.token;
       contexts.push(await requireSession(switched.token));
       clients.push(
         await request.newContext({
@@ -70,7 +72,7 @@ export async function teamFixture(request: APIRequest) {
         }),
       );
     }
-    return { clients, contexts, teamId, users, cleanup };
+    return { clients, contexts, teamId, users, cleanup, browserToken };
   } catch {
     await cleanup();
     throw new Error("Synthetic team setup failed");
