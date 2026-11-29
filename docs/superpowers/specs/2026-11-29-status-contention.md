@@ -11,7 +11,7 @@ app pool과 잠금/관측 client를 분리한다. 별도 autocommit 관측 clien
 원시 표본은 batch 전체 완료 시간, 동시 조회 수, 상태 성공 수, holder에 직접 막힌 Lock 관측 개수만 저장한다. ID·토큰·원문·연락처·SQL parameter는 기록하지 않는다.
 
 ## 행렬·완료 조건
-- uncontended/held200ms × concurrency1/3 =4그룹. 각 워밍업1+측정30 batch, 총124행·측정120행.
+- no_external_holder/held200ms × concurrency1/3 =4그룹. 각 워밍업1+측정30 batch, 총124행·측정120행.
 - 각 batch는 하나의 표본이다. p50/p95를30 batch로 계산하고3개 요청을90개의 독립 표본으로 보고하지 않는다.
 - held 그룹은 Lock 대기 관측이 없으면 실패한다. pending 원본 다운로드409도 시작 시 확인한다.
 - 실행 commit·하네스 해시·Node/CPU·마이그레이션/명시적 시간 경계·completed flag를 남긴다. 관측값을 앱/운영/전체 SQL/자연 부하 병목으로 일반화하지 않는다.
@@ -21,3 +21,6 @@ app pool과 잠금/관측 client를 분리한다. 별도 autocommit 관측 clien
 ## 후속
 큰 native fixture·독립3사용자·overview EXPLAIN/집계·실제 OCR/네트워크는 별도 행렬이다. 이번 시험으로 해당 작업을 완료 처리하지 않는다.
 운영 배포·DB014/backfill·대표 지정·권한 잠금 제거·새 의존성·자원 증설은 실행하지 않는다.
+
+## 검증 한계
+정상 실행의 fixture 삭제와 연결 종료는 실행 확인한다. 예외 경로의 rollback/settle/cleanup은 코드 검토 범위이며 오류 주입 실험은 아직 없다. 실패 로그는 비밀 노출 억제를 위해 error.name만 남겨 단계 진단이 제한된다.

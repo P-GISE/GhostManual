@@ -36,15 +36,7 @@ jobs:
           node-version: 26.13.1
           cache: npm
       - run: npm ci
-      - name: Format the probe on the ephemeral runner
-        run: npx biome check --write tests/performance/measure-status-contention.ts
-      - name: Retain formatted review source
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: contention-review-source
-          path: tests/performance/measure-status-contention.ts
-          retention-days: 3
+      - run: npx biome check tests/performance/measure-status-contention.ts
       - run: npm test -- tests/unit/latency-metrics.test.ts
       - name: Reject an unauthorized target before connecting
         run: |
