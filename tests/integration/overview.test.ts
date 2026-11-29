@@ -421,10 +421,9 @@ it("keeps global overlapping status counts and paged personal work while searchi
 
 it("ranks each team's latest matching work while retaining historical questions and first uploader", async () => {
   const actor = await person();
-  const teams = [
-    await createTeam(actor.ctx, "순위 가 팀"),
-    await createTeam(actor.ctx, "순위 나 팀"),
-  ];
+  const teams = [];
+  for (let i = 0; i < 5; i++) teams.push(await createTeam(actor.ctx, "순위 팀 " + i));
+  await createSource(actor.ctx, exampleSource);
   const ids = teams.map((team) => team.id);
   await database.transaction(async (db) => {
     await db.query(
@@ -458,8 +457,8 @@ it("ranks each team's latest matching work while retaining historical questions 
     );
   });
   const first = await getOverview(actor.ctx);
-  expect(first.counts).toEqual({ all: 46, todo: 46, published: 0 });
-  expect(first.teams).toHaveLength(2);
+  expect(first.counts).toEqual({ all: 116, todo: 116, published: 0 });
+  expect(first.teams).toHaveLength(5);
   expect(
     first.teams.every((team) => team.works.length === 10 && team.nextWorkCursor !== null),
   ).toBe(true);
