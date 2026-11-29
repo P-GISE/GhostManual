@@ -29,7 +29,7 @@ GitHub Actions PostgreSQL18/Node26.13.1 localhost 전용 DB001~013·AI=false. �
 | paged/team_next | 30 | 11.15 | 12.31 | 5/60 | 23029 |
 | paged/late_search | 30 | 13.51 | 14.25 | 1/1 | 817 |
 
-JSON bytes는 압축하지 않은 직렬화 크기이며 네트워크 전송량이 아니다. 모든 조건의 실제 callback SQL은10개(SET2·권한3·014준비flag1·데이터4)였다. BEGIN/COMMIT은 transaction wrapper 밖이므로 개별 쿼리 기록에 포함하지 않는다. 실제 HTTP 요청의 최초 requireSession도 별도다.
+JSON bytes는 압축하지 않은 직렬화 크기이며 네트워크 전송량이 아니다. 모든 조건의 실제 callback SQL은10개(SET2·권한3·014준비flag1·데이터4)였다. BEGIN/COMMIT은 transaction wrapper 내부·관측 callback proxy 밖이므로 개별 쿼리 기록에 포함하지 않는다. 실제 HTTP 요청의 최초 requireSession도 별도다.
 
 첫 화면 데이터 SQL 반환량은 소형 spaces4/counts1/statistics4/works44, 대형22/1/21/231행이다. 화면 업무는 sentinel 제거 뒤40/210개다. 출력 제한과 SQL 내부 처리량을 혼동하지 않는다.
 
