@@ -5,6 +5,13 @@ import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "n
 import pg from "pg";
 import { assertLatencyTarget } from "./latency-metrics.ts";
 
+type ReportTest = { results: { error?: { message: string } }[] };
+type ReportSpec = { tests: ReportTest[] };
+type ReportSuite = { specs?: ReportSpec[]; suites?: ReportSuite[] };
+function reportSpecs(suite: ReportSuite): ReportSpec[] {
+  return [...(suite.specs ?? []), ...(suite.suites ?? []).flatMap(reportSpecs)];
+}
+
 assertLatencyTarget(process.env);
 const db = new pg.Client({
   connectionString: process.env["DATABASE_URL"],
@@ -66,19 +73,13 @@ try {
       const result = JSON.parse(child.stdout);
       assert.equal(result.stats.unexpected, 1);
       assert.equal(result.errors.length, 0);
-      const specs = (suite: {
-        specs?: { tests: { results: { error?: { message: string } }[] }[] }[];
-        suites?: unknown[];
-      }): { tests: { results: { error?: { message: string } }[] }[] }[] => [
-        ...(suite.specs ?? []),
-        ...(suite.suites ?? []).flatMap((entry) => specs(entry as typeof suite)),
-      ];
-      const tests = result.suites
-        .flatMap(specs)
-        .flatMap((spec: { tests: unknown[] }) => spec.tests);
+      const suites: ReportSuite[] = result.suites;
+      const tests = suites.flatMap(reportSpecs).flatMap((spec) => spec.tests);
       assert.equal(tests.length, 1);
+      const only = tests[0];
+      assert(only);
       assert(
-        tests[0].results.some((run: { error?: { message: string } }) =>
+        only.results.some((run) =>
           run.error?.message.includes("Synthetic team measurement failed: " + fault),
         ),
       );
