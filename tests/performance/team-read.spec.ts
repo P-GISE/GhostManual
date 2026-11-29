@@ -40,12 +40,12 @@ test("verified synthetic team accounts read small and large document bodies", as
   let fixtureSetupStarted = false;
   let setup: Awaited<ReturnType<typeof teamFixture>> | undefined;
   try {
-  const migrations = await pool.query<{ n: number; last: string }>(
-    "SELECT count(*)::int AS n,max(name) AS last FROM schema_migrations",
-  );
+    const migrations = await pool.query<{ n: number; last: string }>(
+      "SELECT count(*)::int AS n,max(name) AS last FROM schema_migrations",
+    );
     phase = "preflight_schema";
-  expect(migrations.rows[0]?.n).toBe(13);
-  expect(migrations.rows[0]?.last.startsWith("013_")).toBe(true);
+    expect(migrations.rows[0]?.n).toBe(13);
+    expect(migrations.rows[0]?.last.startsWith("013_")).toBe(true);
     preflightPassed = true;
     phase = "fixture_setup";
     fixtureSetupStarted = true;
