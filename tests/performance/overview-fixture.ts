@@ -28,14 +28,13 @@ export async function overviewFixture() {
     if (!stranger.ctx.userId) throw new Error("Expected synthetic stranger");
     users.push(stranger.ctx.userId);
     homes.push(stranger.ctx.workspaceId);
-    async function addTeams(count: number, joined: boolean, expired = false) {
+    async function addTeams(count: number, joined: boolean) {
       const ids = await transaction(async (db) => {
         const result = await db.query<{ id: string }>(
           `INSERT INTO workspaces(id,mode,team_name,expires_at)
-          SELECT gen_random_uuid(),'blank','Synthetic overview team',
-            CASE WHEN $2 THEN now()-interval '1 day' ELSE 'infinity'::timestamptz END
+          SELECT gen_random_uuid(),'blank','Synthetic overview team','infinity'::timestamptz
           FROM generate_series(1,$1::int) RETURNING id`,
-          [count, expired],
+          [count],
         );
         const ids = result.rows.map((row) => row.id).sort();
         await db.query(

@@ -22,3 +22,6 @@
 - [ ] 동일 데이터/조건의 실제 캡처 SELECT4개를 별도 EXPLAIN. 노드별 rows×loops 및 root buffer·planning/execution time만 허용 필드로 저장.
 - [ ] 보고서 cardinality·분위수·소스 해시·001~013 유지·fixture/연결 정리 후검사 및 실패 경로 검사.
 - [ ] 집중 CI+전체 CI와 독립 코드 검토. 수치를 PR/가이드에 남기고 새 PR은 초안 유지.
+
+## Ruling
+팀 DB 제약은 team_name이 있으면 expires_at=infinity를 요구한다. 만료 팀 fixture는 유효한 데이터가 아니므로 제약을 약화하지 않고 제외한다. 타인 개인·미가입 팀 경계는 실제 형태로 유지한다.
