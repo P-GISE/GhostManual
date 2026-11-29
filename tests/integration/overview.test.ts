@@ -473,6 +473,21 @@ it("ranks each team's latest matching work while retaining historical questions 
         )
       ).rows.map((row) => row.id);
       expect(expected).toHaveLength(query ? 13 : 23);
+      const rankedView = query
+        ? await getOverview(actor.ctx, new URLSearchParams({ query, filter: "todo" }))
+        : first;
+      const rankedGroup = rankedView.teams.find((entry) => entry.id === team.id);
+      if (!rankedGroup) throw new Error("Expected six-group ranked page");
+      expect(rankedGroup.matchingCount).toBe(expected.length);
+      expect(rankedGroup.works.map((work) => work.id)).toEqual(expected.slice(0, 10));
+      for (const work of rankedGroup.works) {
+        expect(work).toMatchObject({
+          revision: 2,
+          createdByName: "최초 합성 작성자",
+          openQuestions: 1,
+        });
+        expect(work.title).not.toBe("HISTORY_ONLY");
+      }
       const seen: string[] = [];
       let cursor: string | null = null;
       do {

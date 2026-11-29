@@ -12,7 +12,7 @@
 
 - 같은 runner/PostgreSQL18/Node26.13.1·동일 DB001~013·동일 fixture/계정에서 baseline/candidate를 표본별 AB/BA로 교차 호출한다. 기준 모듈은 pinned git show 원문을 CI에서만 별도 생성하고 SHA256을 확인한다. 공통 DB/세션/정책/fixture/계획 요약/분위수 코드는 기준과 동일한지 검사한다.
 - 소형3팀×12+개인12(허용48), 대형25팀×60+개인12(허용1512), 제외된2팀/타인개인 각12. 원본 fixture/14조건은 PR132와 같다.
-- 각 버전14조건×(준비1+30) = 총868표본/실측840개, summary28개·별도EXPLAIN112개. 측정 표본30개씩의 nearest-rank p50/p95다. 준비표본·cursor 준비 호출·별도EXPLAIN·JSON 직렬화는 함수 시간에서 제외한다.
+- 각 버전14조건×(준비1+30) = 총868표본/실측840개, summary28개·별도EXPLAIN112개. 측정 표본30개씩의 nearest-rank p50/p95다. 준비표본은 분위수 집계에서 제외한다. cursor 준비 호출·별도EXPLAIN·JSON 직렬화는 측정 호출의 함수 시간에 포함하지 않는다.
 - 함수 시간은 pool·BEGIN/COMMIT·권한·SQL·JS변환·관측 비용을 포함한다. HTTP/브라우저/동시 사용자/OCR/운영 지연은 아니다. 같은 프로필/조건 순서와 앞선 호출의 캐시·CI 변동을 포함한다.
 
 | 조건 | 기존 함수 p50/p95 ms | 수정 함수 p50/p95 ms | 업무 SQL p50 ms |
