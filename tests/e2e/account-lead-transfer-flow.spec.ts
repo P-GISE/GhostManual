@@ -50,12 +50,10 @@ async function openLeadTeam(page: Page, teamId: string, name: string) {
   };
   page.on("response", observe);
   // The member controls can appear before session alignment reloads this document.
-  const aligned = page
-    .waitForEvent("load", { predicate: () => switched, timeout: 15000 })
-    .then(
-      () => true,
-      () => false,
-    );
+  const aligned = page.waitForEvent("load", { predicate: () => switched, timeout: 15000 }).then(
+    () => true,
+    () => false,
+  );
   try {
     await page
       .getByRole("region", { name: "대표 권한 이양 안내" })
