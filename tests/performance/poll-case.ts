@@ -5,9 +5,19 @@ import { extractDocument } from "../../src/lib/document-extractor.ts";
 import { claimDocumentJob, completeDocumentJob } from "../../src/lib/document-jobs.ts";
 import { removeMember } from "../../src/lib/teams.ts";
 import { docx, pack, wp } from "../fixtures/documents/native/build.ts";
-import { observePages } from "./poll-browser.ts";
+import { observePages, type PollRequestRow } from "./poll-browser.ts";
 import { lockTrials, monitorWindow } from "./poll-monitor.ts";
 import type { teamFixture } from "./team-read-fixture.ts";
+
+type PollCaseResult = {
+  concurrency: number;
+  window: Awaited<ReturnType<typeof monitorWindow>>;
+  locks: Awaited<ReturnType<typeof lockTrials>>;
+  requests: PollRequestRow[];
+  maxStatusInFlight: number[];
+  completionMs: number[];
+  revokedStopped: boolean;
+};
 
 export async function pollCase({
   concurrency,setup,browsers,launch,read,holder,observer,
@@ -35,6 +45,8 @@ export async function pollCase({
   const contexts=[];
   const pages=[];
   let traffic:ReturnType<typeof observePages>|undefined;
+  let result:PollCaseResult|undefined;
+  let failure:Error|undefined;
   try {
     for(let viewer=0;viewer<concurrency;viewer++) {
       const context=await browsers[viewer]?.newContext({baseURL:"http://localhost:3200"});
@@ -97,14 +109,19 @@ export async function pollCase({
     await delay(1500);
     expect(traffic.rows.filter(row=>row.category.endsWith("/status")).length).toBe(statusCount);
     await traffic.drain();
-    return {concurrency,window,locks,requests:traffic.rows,maxStatusInFlight:traffic.maxInFlight,completionMs,revokedStopped};
+    result={concurrency,window,locks,requests:traffic.rows,maxStatusInFlight:traffic.maxInFlight,completionMs,revokedStopped};
+  } catch {
+    failure=new Error("Synthetic polling case failed");
   } finally {
-    try {
-      await holder.query("ROLLBACK");
-    } finally {
-      const closed=await Promise.allSettled(contexts.map(context=>context.close()));
-      await traffic?.settle();
-      if(closed.some(result=>result.status==="rejected")) throw new Error("Browser context cleanup failed");
+    try {await holder.query("ROLLBACK");} catch {
+      failure??=new Error("Synthetic holder rollback failed");
     }
+    const closed=await Promise.allSettled(contexts.map(context=>context.close()));
+    await traffic?.settle();
+    if(closed.some(entry=>entry.status==="rejected"))
+      failure??=new Error("Browser context cleanup failed");
   }
+  if(failure) throw failure;
+  if(!result) throw new Error("Missing polling case result");
+  return result;
 }
