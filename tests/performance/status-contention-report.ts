@@ -18,10 +18,18 @@ export type StatusProbeRow = {
 };
 
 export type StatusProbeResult = {
-  completed: boolean; pendingDownload409: boolean; rows: StatusProbeRow[];
-  faultRequested: boolean; faultInjected: boolean; failureStage: string | null;
-  errorName: string | null; cleanupVerified: boolean; connectionsClosed: boolean;
-  injectedReads: number; injectedReadsSettled: number; injectedReadsSucceeded: number;
+  completed: boolean;
+  pendingDownload409: boolean;
+  rows: StatusProbeRow[];
+  faultRequested: boolean;
+  faultInjected: boolean;
+  failureStage: string | null;
+  errorName: string | null;
+  cleanupVerified: boolean;
+  connectionsClosed: boolean;
+  injectedReads: number;
+  injectedReadsSettled: number;
+  injectedReadsSucceeded: number;
 };
 export async function writeStatusReport(input: StatusProbeResult) {
   const { rows } = input;
@@ -64,7 +72,9 @@ export async function writeStatusReport(input: StatusProbeResult) {
         cpuCount: cpus().length,
         cpuModel: cpus()[0]?.model,
         harnessHash,
-        reportHarnessHash: createHash("sha256").update(await readFile("tests/performance/status-contention-report.ts")).digest("hex"),
+        reportHarnessHash: createHash("sha256")
+          .update(await readFile("tests/performance/status-contention-report.ts"))
+          .digest("hex"),
         migrations: "001-013 only; dedicated ephemeral database",
         scope: "Direct getDocumentStatus DB function; one synthetic legacy owner workspace",
         boundary:

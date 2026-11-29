@@ -142,7 +142,9 @@ async function run() {
           const finished = await settled;
           if (faultInjected) {
             injectedReadsSettled = finished.length;
-            injectedReadsSucceeded = finished.filter((result) => result.status === "fulfilled").length;
+            injectedReadsSucceeded = finished.filter(
+              (result) => result.status === "fulfilled",
+            ).length;
           }
         }
       }
@@ -177,8 +179,17 @@ try {
   }
   const connectionsClosed = closed.every((result) => result.status === "fulfilled");
   await writeStatusReport({
-    completed, pendingDownload409, rows, faultRequested, faultInjected, failureStage,
-    errorName, cleanupVerified, connectionsClosed, injectedReads, injectedReadsSettled,
+    completed,
+    pendingDownload409,
+    rows,
+    faultRequested,
+    faultInjected,
+    failureStage,
+    errorName,
+    cleanupVerified,
+    connectionsClosed,
+    injectedReads,
+    injectedReadsSettled,
     injectedReadsSucceeded,
   });
 }

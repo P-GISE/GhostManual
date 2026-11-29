@@ -36,20 +36,7 @@ jobs:
           node-version: 26.13.1
           cache: npm
       - run: npm ci
-      - name: Format new measurement files on ephemeral runner
-        run: npx biome check --write tests/performance/measure-status-contention.ts tests/performance/status-contention-report.ts tests/performance/team-read-fixture.ts tests/performance/team-read.spec.ts tests/performance/team-read.config.ts
-      - name: Retain formatted review files
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: team-probe-review-source
-          path: |
-            tests/performance/measure-status-contention.ts
-            tests/performance/status-contention-report.ts
-            tests/performance/team-read-fixture.ts
-            tests/performance/team-read.spec.ts
-            tests/performance/team-read.config.ts
-          retention-days: 3
+      - run: npx biome check tests/performance/measure-status-contention.ts tests/performance/status-contention-report.ts tests/performance/team-read-fixture.ts tests/performance/team-read.spec.ts tests/performance/team-read.config.ts
       - run: node --input-type=module -e 'import setup from "./tests/performance/setup-latency.ts"; await setup()'
       - name: Fault must fail at the held-read boundary
         run: |
@@ -111,6 +98,7 @@ jobs:
           assert.equal(data.completed,true);
           assert.equal(data.cleanupVerified,true);
           assert.equal(data.memberRevoked401,true);
+          assert.equal(data.connectionsClosed,true);
           assert.equal(data.commit,process.env.GITHUB_SHA);
           assert.equal(data.rows.length,124);
           assert.equal(data.rows.filter(row=>row.warmup).length,4);
