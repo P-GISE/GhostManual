@@ -303,7 +303,7 @@ export function TeamPage({ id }: { readonly id: string }) {
         </span>{" "}
         <span className="help">팀원 {team.members.length}명</span>
       </p>
-      {!sessionAligned && (active === "members" || active === "settings") && waiting}
+      {!sessionAligned && !error && (active === "members" || active === "settings") && waiting}
       {error && (
         <p className="error" role="alert">
           {error}
