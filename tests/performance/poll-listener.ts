@@ -13,8 +13,12 @@ export function listenerInodes(table: string) {
   return [...found];
 }
 function inaccessible(error: unknown) {
-  return typeof error === "object" && error !== null && "code" in error &&
-    (error.code === "ENOENT" || error.code === "EACCES" || error.code === "EPERM");
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error.code === "ENOENT" || error.code === "EACCES" || error.code === "EPERM")
+  );
 }
 export async function appListenerPid(onStage: (stage: string) => void) {
   onStage("app_socket_table");
@@ -23,8 +27,8 @@ export async function appListenerPid(onStage: (stage: string) => void) {
   try {
     tcp6 = await readFile("/proc/net/tcp6", "utf8");
   } catch (error) {
-    if (!(typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT"))
-      throw error;
+    if (typeof error !== "object" || error === null || !("code" in error)) throw error;
+    if (error.code !== "ENOENT") throw error;
   }
   const inodes = new Set([...listenerInodes(tcp), ...listenerInodes(tcp6)]);
   if (!inodes.size) throw new Error("App is not listening");
