@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Response, test } from "@playwright/test";
 import { z } from "zod";
 import { signUpAndVerify } from "./helpers";
 
@@ -35,6 +35,36 @@ async function joinTeam(host: Page, guest: Page, teamId: string, headers: Record
   // The invitation cookie can arrive before TeamPage finishes its own alignment/reload.
   // Wait for the aligned work panel before API setup changes the shared cookie again.
   await expect(guest.getByRole("heading", { name: "업무", level: 2, exact: true })).toBeVisible();
+}
+
+async function openLeadTeam(page: Page, teamId: string, name: string) {
+  let switched = false;
+  const observe = (response: Response) => {
+    if (
+      new URL(response.url()).pathname === "/api/session/workspace" &&
+      response.request().method() === "POST" &&
+      response.status() === 200 &&
+      response.request().postDataJSON()?.workspaceId === teamId
+    )
+      switched = true;
+  };
+  page.on("response", observe);
+  // The member controls can appear before session alignment reloads this document.
+  const aligned = page.waitForEvent("load", { predicate: () => switched, timeout: 15000 }).then(
+    () => true,
+    () => false,
+  );
+  try {
+    await page
+      .getByRole("region", { name: "대표 권한 이양 안내" })
+      .getByRole("link", { name: name + " 대표 이양", exact: true })
+      .click();
+    expect(await aligned).toBe(true);
+    await expect(page).toHaveURL(new URL("/teams/" + teamId + "?tab=members", page.url()).href);
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  } finally {
+    page.off("response", observe);
+  }
 }
 
 test("another team's session can find both lead teams, explicitly transfer and then delete without losing team content", async ({
@@ -110,7 +140,7 @@ test("another team's session can find both lead teams, explicitly transfer and t
     await expect(notice.getByText("합성 참여 팀 C")).toHaveCount(0);
     expect((await page.request.get("/api/me")).status()).toBe(200);
     expect(deletes).toBe(1);
-    await notice.getByRole("link", { name: "합성 대표 팀 A 대표 이양" }).click();
+    await openLeadTeam(page, first, "합성 대표 팀 A");
     await expect(page).toHaveURL(`${origin}/teams/${first}?tab=members`);
     await page
       .getByRole("button", { name: "이양 후임 담당자에게 관리자 넘기기", exact: true })
@@ -123,7 +153,7 @@ test("another team's session can find both lead teams, explicitly transfer and t
     await expect(notice.getByRole("link", { name: "합성 대표 팀 A 대표 이양" })).toHaveCount(0);
     await expect(notice.getByRole("link", { name: "합성 대표 팀 B 대표 이양" })).toBeVisible();
     expect(deletes).toBe(2);
-    await notice.getByRole("link", { name: "합성 대표 팀 B 대표 이양" }).click();
+    await openLeadTeam(page, second, "합성 대표 팀 B");
     await page
       .getByRole("button", { name: "이양 후임 담당자에게 관리자 넘기기", exact: true })
       .click();
