@@ -1,0 +1,128 @@
+name: Team reads and failure cleanup
+on:
+  push:
+    branches: ["test/team-contention-faults"]
+permissions:
+  contents: read
+jobs:
+  security:
+    uses: ./.github/workflows/security-gate.yml
+  measure:
+    needs: ["security"]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18.4-bookworm@sha256:882236b897e39051d2368c5ccc6cda944904723506b2dfc97f2a8f5bc9afa382
+        env:
+          POSTGRES_USER: ghostmanual
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: ghostmanual_latency_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ghostmanual -d ghostmanual_latency_test"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      DATABASE_URL: postgresql://ghostmanual:ci-only-password@localhost:5432/ghostmanual_latency_test
+      APP_ORIGIN: http://localhost:3200
+      AI_ENABLED: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 26.13.1
+          cache: npm
+      - run: npm ci
+      - run: npx biome check tests/performance/measure-status-contention.ts tests/performance/status-contention-report.ts tests/performance/team-read-fixture.ts tests/performance/team-read.spec.ts tests/performance/team-read.config.ts
+      - run: node --input-type=module -e 'import setup from "./tests/performance/setup-latency.ts"; await setup()'
+      - name: Fault must fail at the held-read boundary
+        run: |
+          if GHOSTMANUAL_STATUS_FAULT=after_lock node tests/performance/measure-status-contention.ts > fault.log 2>&1; then
+            echo "Fault injection did not produce a failure"
+            exit 1
+          fi
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          const data = JSON.parse(readFileSync("status-contention.json", "utf8"));
+          assert.equal(data.completed, false);
+          assert.equal(data.failureStage, "injected_after_lock");
+          assert.equal(data.injectedReads, 3);
+          assert.equal(data.injectedReadsSettled, 3);
+          assert.equal(data.injectedReadsSucceeded, 3);
+          assert.equal(data.cleanupVerified, true);
+          assert.equal(data.connectionsClosed, true);
+          NODE
+      - name: Verify no fixture or connection remains after injected failure
+        run: |
+          cp status-contention.json status-fault.json
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import pg from "pg";
+          const client = new pg.Client({connectionString: process.env.DATABASE_URL});
+          await client.connect();
+          try {
+            const remaining = await client.query("SELECT ((SELECT count(*) FROM workspaces)+(SELECT count(*) FROM sources)+(SELECT count(*) FROM document_jobs))::int AS n");
+            assert.equal(remaining.rows[0].n, 0);
+            const sessions = await client.query("SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname=current_database() AND application_name IN ('ghostmanual-status-probe','ghostmanual-status-holder','ghostmanual-status-observer')");
+            assert.equal(sessions.rows[0].n, 0);
+          } finally { await client.end(); }
+          NODE
+      - name: Verify normal probe still completes
+        run: |
+          node tests/performance/measure-status-contention.ts
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          const data = JSON.parse(readFileSync("status-contention.json","utf8"));
+          assert.equal(data.completed,true);
+          assert.equal(data.faultRequested,false);
+          assert.equal(data.cleanupVerified,true);
+          assert.equal(data.connectionsClosed,true);
+          assert.equal(data.rows.length,124);
+          NODE
+      - run: npm run build
+      - run: npx playwright install chromium
+      - name: Measure authenticated team HTTP bodies
+        run: npx playwright test --config tests/performance/team-read.config.ts
+      - name: Verify team report cardinality and provenance
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          import { createHash } from "node:crypto";
+          const data = JSON.parse(readFileSync("team-read.json","utf8"));
+          assert.equal(data.completed,true);
+          assert.equal(data.cleanupVerified,true);
+          assert.equal(data.memberRevoked401,true);
+          assert.equal(data.connectionsClosed,true);
+          assert.equal(data.commit,process.env.GITHUB_SHA);
+          assert.equal(data.rows.length,124);
+          assert.equal(data.rows.filter(row=>row.warmup).length,4);
+          assert.equal(data.summary.length,4);
+          for(const [path,hash] of Object.entries(data.harnessHashes))
+            assert.equal(hash,createHash("sha256").update(readFileSync(path)).digest("hex"));
+          for(const group of data.summary) {
+            const rows=data.rows.filter(row=>!row.warmup&&row.size===group.size&&row.concurrency===group.concurrency);
+            assert.equal(rows.length,30);
+            assert(rows.every(row=>row.calls.length===group.concurrency&&row.calls.every(call=>call.decodedBytes>0)));
+            const times=rows.map(row=>row.elapsedMs).sort((a,b)=>a-b);
+            assert.equal(group.p50Ms,times[14]); assert.equal(group.p95Ms,times[28]);
+          }
+          assert(!/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(JSON.stringify(data)));
+          console.log(JSON.stringify(data.summary));
+          NODE
+      - name: Retain scoped synthetic evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: team-contention-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            status-fault.json
+            status-contention.json
+            team-read.json
+          retention-days: 7
+          if-no-files-found: warn

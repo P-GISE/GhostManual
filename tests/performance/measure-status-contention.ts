@@ -1,13 +1,12 @@
-import { createHash } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
-import { cpus } from "node:os";
 import { setTimeout } from "node:timers/promises";
 import pg from "pg";
 import { pool } from "../../src/lib/db.ts";
 import { getDocumentStatus } from "../../src/lib/document-status.ts";
 import { createFileSource, fileContent } from "../../src/lib/file-sources.ts";
 import { createWorkspace, requireSession } from "../../src/lib/session.ts";
-import { assertLatencyTarget, percentile } from "./latency-metrics.ts";
+import { assertLatencyTarget } from "./latency-metrics.ts";
+
+import { type StatusProbeRow, writeStatusReport } from "./status-contention-report.ts";
 
 assertLatencyTarget(process.env);
 pool.options.application_name = "ghostmanual-status-probe";
@@ -18,30 +17,40 @@ const connection = {
   statement_timeout: 5000,
   query_timeout: 5000,
 };
-const holder = new pg.Client(connection);
-const observer = new pg.Client(connection);
-const rows: {
-  sample: number;
-  warmup: boolean;
-  condition: string;
-  concurrency: number;
-  elapsedMs: number;
-  callMs: number[];
-  holderObservedMs: number | null;
-  releaseToDoneMs: number | null;
-  observationPolls: number;
-  statusCount: number;
-  lockWaitersObserved: number;
-}[] = [];
+const holder = new pg.Client({ ...connection, application_name: "ghostmanual-status-holder" });
+const observer = new pg.Client({ ...connection, application_name: "ghostmanual-status-observer" });
+const rows: StatusProbeRow[] = [];
+const faultRequested = process.env["GHOSTMANUAL_STATUS_FAULT"] === "after_lock";
 let completed = false;
+let faultInjected = false;
+let phase = "connect";
+let failureStage: string | null = null;
+let errorName: string | null = null;
+let cleanupVerified = false;
+let injectedReads = 0;
+let injectedReadsSettled = 0;
+let injectedReadsSucceeded = 0;
 let workspaceId: string | undefined;
 let pendingDownload409 = false;
+async function cleanupFixture() {
+  if (!workspaceId) return;
+  await holder.query("ROLLBACK");
+  await holder.query("DELETE FROM workspaces WHERE id=$1", [workspaceId]);
+  const remaining = await holder.query<{ n: number }>(
+    "SELECT ((SELECT count(*) FROM workspaces WHERE id=$1)+(SELECT count(*) FROM sources WHERE workspace_id=$1)+(SELECT count(*) FROM document_jobs WHERE workspace_id=$1))::int AS n",
+    [workspaceId],
+  );
+  if (remaining.rows[0]?.n !== 0) throw new Error("Fixture cleanup incomplete");
+  cleanupVerified = true;
+  workspaceId = undefined;
+}
 async function run() {
   await holder.connect();
   await observer.connect();
   const holderPid = (await holder.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows[0]
     ?.pid;
   if (!holderPid) throw new Error("Expected holder backend");
+  phase = "create_fixture";
   const session = await createWorkspace();
   workspaceId = session.workspaceId;
   const ctx = await requireSession(session.token);
@@ -70,6 +79,7 @@ async function run() {
         let releasedAt: number | null = null;
         let observationPolls = 0;
         try {
+          phase = condition === "held200ms" ? "observe_lock" : "read_no_external_holder";
           if (condition === "held200ms") {
             await holder.query("BEGIN");
             await holder.query("SELECT id FROM workspaces WHERE id=$1 FOR UPDATE", [workspaceId]);
@@ -96,6 +106,12 @@ async function run() {
               if (!waiters) await setTimeout(10);
             }
             if (!waiters) throw new Error("Expected actual PostgreSQL Lock wait");
+            if (faultRequested && concurrency === 3 && sample === 0) {
+              faultInjected = true;
+              injectedReads = reads.length;
+              phase = "injected_after_lock";
+              throw new Error("Controlled probe fault");
+            }
             await setTimeout(200);
             await holder.query("ROLLBACK");
             releasedAt = performance.now();
@@ -123,29 +139,37 @@ async function run() {
           });
         } finally {
           await holder.query("ROLLBACK");
-          await settled;
+          const finished = await settled;
+          if (faultInjected) {
+            injectedReadsSettled = finished.length;
+            injectedReadsSucceeded = finished.filter(
+              (result) => result.status === "fulfilled",
+            ).length;
+          }
         }
       }
     }
   }
   if (rows.length !== 124) throw new Error("Expected124 raw batch rows");
-  await holder.query("DELETE FROM workspaces WHERE id=$1", [workspaceId]);
-  workspaceId = undefined;
+  phase = "cleanup";
+  await cleanupFixture();
   completed = true;
 }
 try {
   await run();
 } catch (error) {
   process.exitCode = 1;
-  console.error("Status contention probe failed:", error instanceof Error ? error.name : "unknown");
+  failureStage = phase;
+  errorName = error instanceof Error ? error.name : "unknown";
+  console.error("Status contention probe failed:", failureStage, errorName);
 } finally {
   if (workspaceId) {
     try {
-      await holder.query("ROLLBACK");
-      await holder.query("DELETE FROM workspaces WHERE id=$1", [workspaceId]);
+      await cleanupFixture();
     } catch {
       process.exitCode = 1;
       completed = false;
+      failureStage = "cleanup_after_failure";
     }
   }
   const closed = await Promise.allSettled([pool.end(), holder.end(), observer.end()]);
@@ -153,68 +177,19 @@ try {
     process.exitCode = 1;
     completed = false;
   }
-  const summary = ["no_external_holder", "held200ms"].flatMap((condition) =>
-    [1, 3].map((concurrency) => {
-      const samples = rows.filter(
-        (row) => !row.warmup && row.condition === condition && row.concurrency === concurrency,
-      );
-      return {
-        condition,
-        concurrency,
-        samples: samples.length,
-        p50Ms: samples.length
-          ? percentile(
-              samples.map((row) => row.elapsedMs),
-              0.5,
-            )
-          : null,
-        p95Ms: samples.length
-          ? percentile(
-              samples.map((row) => row.elapsedMs),
-              0.95,
-            )
-          : null,
-      };
-    }),
-  );
-  const harnessHash = createHash("sha256")
-    .update(await readFile("tests/performance/measure-status-contention.ts"))
-    .digest("hex");
-  await writeFile(
-    "status-contention.json",
-    JSON.stringify(
-      {
-        schema: 1,
-        completed,
-        commit: process.env["GITHUB_SHA"],
-        run: process.env["GITHUB_RUN_ID"],
-        node: process.version,
-        cpuCount: cpus().length,
-        cpuModel: cpus()[0]?.model,
-        harnessHash,
-        migrations: "001-013 only; dedicated ephemeral database",
-        scope: "Direct getDocumentStatus DB function; one synthetic legacy owner workspace",
-        boundary:
-          "Batch start to all reads complete; includes pool acquisition/auth/query; held200ms starts after Lock is observed",
-        excluded: [
-          "HTTP",
-          "browser",
-          "three independent users",
-          "OCR",
-          "parser speed",
-          "overview",
-          "production",
-        ],
-        sampling:
-          "1 warmup plus30 measured batches per group;3 concurrent requests remain one batch",
-        lockObservation:
-          "10ms retry interval until first direct holder blocker observed, max2000ms; not full waiter count or lock duration",
-        pendingDownload409,
-        rows,
-        summary,
-      },
-      null,
-      2,
-    ),
-  );
+  const connectionsClosed = closed.every((result) => result.status === "fulfilled");
+  await writeStatusReport({
+    completed,
+    pendingDownload409,
+    rows,
+    faultRequested,
+    faultInjected,
+    failureStage,
+    errorName,
+    cleanupVerified,
+    connectionsClosed,
+    injectedReads,
+    injectedReadsSettled,
+    injectedReadsSucceeded,
+  });
 }
