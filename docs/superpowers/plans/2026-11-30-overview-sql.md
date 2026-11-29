@@ -16,7 +16,7 @@
 
 ## Steps
 - [x] #131 병합 후 CI·자동배포 skipped 확인, 가이드4개 최신화.
-- [x] 기존 fixture/계측 seam 검토, 소형3팀×12업무와 대형25팀×60업무 + 개인/비소속/만료 경계를 직접 합성 SQL로 준비. 생성 API quota 시험이 아님을 명시.
+- [x] 기존 fixture/계측 seam 검토, 소형3팀×12업무와 대형25팀×60업무 + 개인/비소속 경계를 직접 합성 SQL로 준비. 생성 API quota 시험이 아님을 명시.
 - [x] clean published·open question·needs_review·draft changed·unpublished·no manual의6상태를 균등 생성. global counts는 filter와 독립이고 todo/published는 겹침을 검증.
 - [x] 첫 화면/search/todo/published/다음팀/다음업무 사례별 준비1+30회. 실제 SQL 개수/rowCount/쿼리별시간·함수 p50/p95·JSON bytes 기록.
 - [x] 동일 데이터/조건의 실제 캡처 SELECT4개를 별도 EXPLAIN. 노드별 rows×loops 및 root buffer·planning/execution time만 허용 필드로 저장.
