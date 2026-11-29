@@ -418,3 +418,78 @@ it("keeps global overlapping status counts and paged personal work while searchi
     (await (await overviewPage(actor.token, { query: "manual _%" })).json()).teams,
   ).toHaveLength(0);
 });
+
+it("ranks each team's latest matching work while retaining historical questions and first uploader", async () => {
+  const actor = await person();
+  const teams = [await createTeam(actor.ctx, "순위 가 팀"), await createTeam(actor.ctx, "순위 나 팀")];
+  const ids = teams.map((team) => team.id);
+  await database.transaction(async (db) => {
+    await db.query(
+      `INSERT INTO sources(id,workspace_id,revision,created_by,created_at)
+      SELECT gen_random_uuid(),w.id,2,$2,'2026-01-01'::timestamptz+(n/3)*interval '1 microsecond'
+      FROM unnest($1::uuid[]) w(id) CROSS JOIN generate_series(1,23) n`,
+      [ids, actor.userId],
+    );
+    await db.query(
+      `WITH numbered AS (
+        SELECT s.*,row_number() OVER(PARTITION BY workspace_id ORDER BY created_at,id) AS n
+        FROM sources s WHERE workspace_id=ANY($1::uuid[])
+      )
+      INSERT INTO source_revisions(id,workspace_id,source_id,revision,title,text,created_at,uploaded_by_name)
+      SELECT gen_random_uuid(),s.workspace_id,s.id,v,
+        CASE WHEN v=1 THEN 'HISTORY_ONLY' WHEN n<=13 THEN 'MATCH' ELSE 'OTHER' END,
+        repeat('합성 이력 내용 ',20),
+        CASE WHEN v=1 THEN '2026-01-01'::timestamptz ELSE '2026-02-01'::timestamptz-n*interval '1 second' END,
+        CASE WHEN v=1 THEN '최초 합성 작성자' ELSE '최근 합성 작성자' END
+      FROM numbered s CROSS JOIN generate_series(1,2) v`,
+      [ids],
+    );
+    await db.query(
+      `INSERT INTO revision_questions(id,workspace_id,revision_id,position,kind,question,answer,skipped,answered_at)
+      SELECT gen_random_uuid(),r.workspace_id,r.id,p,'other','합성 과거 질문',
+        CASE WHEN p=1 THEN '답변 완료' ELSE NULL END,p=2,
+        CASE WHEN p>0 THEN now() ELSE NULL END
+      FROM source_revisions r CROSS JOIN generate_series(0,2) p
+      WHERE r.workspace_id=ANY($1::uuid[]) AND r.revision=1`,
+      [ids],
+    );
+  });
+  const first = await getOverview(actor.ctx);
+  expect(first.counts).toEqual({ all: 46, todo: 46, published: 0 });
+  expect(first.teams).toHaveLength(2);
+  expect(first.teams.every((team) => team.works.length===10 && team.nextWorkCursor!==null)).toBe(true);
+  for (const team of teams) {
+    for (const query of ["", "MATCH"]) {
+      const expected = (await pool.query<{ id: string }>(
+        `SELECT s.id FROM sources s JOIN source_revisions r ON r.source_id=s.id AND r.revision=2
+        WHERE s.workspace_id=$1 AND ($2='' OR r.title=$2)
+        ORDER BY s.created_at DESC,s.id DESC`,
+        [team.id, query],
+      )).rows.map((row) => row.id);
+      expect(expected).toHaveLength(query ? 13 : 23);
+      const seen: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const params = new URLSearchParams({ workspaceId: team.id, query, filter: "todo" });
+        if (cursor) params.set("afterWork",cursor);
+        const result = await getOverview(actor.ctx,params);
+        expect(result.counts).toEqual(first.counts);
+        const group = result.teams[0];
+        if (!group) throw new Error("Expected independent team page");
+        expect(group.matchingCount).toBe(expected.length);
+        expect(group.works.map((work) => work.id)).toEqual(expected.slice(seen.length,seen.length+10));
+        for (const work of group.works) {
+          expect(work).toMatchObject({ revision: 2, createdByName: "최초 합성 작성자", openQuestions: 1 });
+          expect(work.title).not.toBe("HISTORY_ONLY");
+        }
+        seen.push(...group.works.map((work) => work.id));
+        cursor=group.nextWorkCursor;
+      } while(cursor);
+      expect(seen).toEqual(expected);
+      expect(new Set(seen).size).toBe(expected.length);
+    }
+  }
+  const oldOnly=await getOverview(actor.ctx,new URLSearchParams({query:"HISTORY_ONLY"}));
+  expect(oldOnly.teams).toEqual([]);
+  expect(oldOnly.counts).toEqual(first.counts);
+});

@@ -27,25 +27,51 @@ jobs:
       APP_ORIGIN: http://localhost:3200
       AI_ENABLED: "false"
       NEXT_TELEMETRY_DISABLED: "1"
+      GHOSTMANUAL_OVERVIEW_PAIRED: "true"
+      GHOSTMANUAL_OVERVIEW_BASE_SHA: "95285827d3c70a392c2a97c397a0caac8e228477"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 26.13.1
           cache: npm
       - run: npm ci
       - name: Normalize regression source during bootstrap
-        run: npx biome check --write tests/performance/overview-*.ts tests/performance/overview.config.ts tests/unit/overview-plan.test.ts
+        run: npx biome check --write src/lib/overview.ts tests/integration/overview.test.ts tests/performance/overview-*.ts tests/performance/overview.config.ts tests/unit/overview-plan.test.ts
       - name: Retain normalized bootstrap source
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: overview-read-source-${{ github.run_id }}
-          path: tests/performance/overview-probe.test.ts
+          path: |
+            src/lib/overview.ts
+            tests/integration/overview.test.ts
+            tests/performance/overview-probe.test.ts
           retention-days: 7
+      - name: Prepare pinned baseline without replacing product source
+        run: |
+          set -euo pipefail
+          git diff --exit-code "$GHOSTMANUAL_OVERVIEW_BASE_SHA" -- src/lib/db.ts src/lib/session.ts src/lib/team-lead.ts tests/performance/overview-fixture.ts tests/performance/overview-plan.ts tests/performance/latency-metrics.ts
+          git show "$GHOSTMANUAL_OVERVIEW_BASE_SHA:src/lib/overview.ts" > src/lib/overview-measure-baseline.ts
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { createHash } from "node:crypto";
+          import { readFileSync } from "node:fs";
+          assert.equal(createHash("sha256").update(readFileSync("src/lib/overview-measure-baseline.ts")).digest("hex"),"660702a7e3ceff2737fa1febde09d65661eee83dda98ac1734279280ce637fac");
+          NODE
       - run: npm run typecheck
+      - name: Verify multi-team history and pagination regression
+        run: |
+          node --input-type=module <<'NODE'
+          import pg from "pg";
+          const db=new pg.Client({connectionString:process.env.DATABASE_URL});
+          await db.connect();
+          try { await db.query("CREATE DATABASE ghostmanual_test"); } finally { await db.end(); }
+          NODE
+          DATABASE_URL=postgresql://ghostmanual:ci-only-password@localhost:5432/ghostmanual_test npx vitest run --project integration tests/integration/overview.test.ts --reporter=dot
       - run: npx vitest run --project unit tests/unit/overview-plan.test.ts
       - run: node --input-type=module -e 'import setup from "./tests/performance/setup-latency.ts"; await setup()'
       - name: Confirm failure still writes a report and cleans fixture
@@ -79,17 +105,27 @@ jobs:
           assert.equal(data.cleanupVerified,true);
           assert.equal(data.connectionsClosed,true);
           assert.equal(data.commit,process.env.GITHUB_SHA);
-          assert.equal(data.rows.length,434);
-          assert.equal(data.summary.length,14);
-          assert.equal(data.explanations.length,14);
+          assert.equal(data.paired,true);
+          assert.equal(data.baselineCommit,process.env.GHOSTMANUAL_OVERVIEW_BASE_SHA);
+          assert.equal(data.rows.length,868);
+          assert.equal(data.summary.length,28);
+          assert.equal(data.explanations.length,28);
           for(const [path,hash] of Object.entries(data.sourceHashes))
             assert.equal(hash,createHash("sha256").update(readFileSync(path)).digest("hex"));
           for(const summary of data.summary) {
-            const rows=data.rows.filter(row=>!row.warmup&&row.profile+"/"+row.condition===summary.key);
+            const rows=data.rows.filter(row=>!row.warmup&&row.variant+"/"+row.profile+"/"+row.condition===summary.key);
             assert.equal(rows.length,30);
             const times=rows.map(row=>row.elapsedMs).sort((a,b)=>a-b);
             assert.equal(summary.p50Ms,times[14]); assert.equal(summary.p95Ms,times[28]);
             assert(rows.every(row=>row.statements.length===10));
+          }
+          for(let i=0;i<data.rows.length;i+=2) {
+            const a=data.rows[i],b=data.rows[i+1];
+            assert.equal(a.profile,b.profile); assert.equal(a.condition,b.condition); assert.equal(a.sample,b.sample);
+            assert.deepEqual([a.variant,b.variant],a.sample%2?["candidate","baseline"]:["baseline","candidate"]);
+            assert.equal(a.payloadHash,b.payloadHash);
+            assert.deepEqual(a.statements.map(q=>[q.category,q.rows]),b.statements.map(q=>[q.category,q.rows]));
+            assert.deepEqual(a.statements.filter(q=>q.category!=="works").map(q=>q.sqlHash),b.statements.filter(q=>q.category!=="works").map(q=>q.sqlHash));
           }
           for(const plan of data.explanations) {
             assert.equal(plan.queries.length,4);
@@ -109,6 +145,9 @@ jobs:
           } finally { await db.end(); }
           console.log(JSON.stringify(data.summary));
           NODE
+      - name: Remove exact generated baseline module
+        if: always()
+        run: rm -f -- src/lib/overview-measure-baseline.ts
       - name: Retain scoped measurement reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

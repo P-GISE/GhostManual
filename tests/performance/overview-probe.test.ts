@@ -12,6 +12,8 @@ import { summarizeOverviewPlan } from "./overview-plan.ts";
 
 type Statement = { category: string; sql: string; values: unknown[]; ms: number; rows: number };
 type Sample = {
+  variant: "baseline" | "candidate";
+  payloadHash: string;
   profile: string;
   condition: string;
   sample: number;
@@ -44,10 +46,14 @@ function category(sql: string) {
   if (sql.includes("/* overview-spaces */")) return "spaces";
   if (sql.includes("count(*)::int AS all")) return "counts";
   if (sql.includes('AS "workCount"')) return "statistics";
-  if (sql.startsWith("SELECT page.*")) return "works";
+  if (sql.includes('AS "openQuestions"')) return "works";
   throw new Error("Unexpected overview statement");
 }
-async function capture(ctx: SessionContext, params: URLSearchParams) {
+async function capture(
+  ctx: SessionContext,
+  params: URLSearchParams,
+  reader: typeof getOverview = getOverview,
+) {
   const statements: Statement[] = [];
   const original = database.transaction;
   const spy = vi.spyOn(database, "transaction").mockImplementation((work) =>
@@ -75,7 +81,7 @@ async function capture(ctx: SessionContext, params: URLSearchParams) {
   );
   try {
     const start = performance.now();
-    const view = await getOverview(ctx, params);
+    const view = await reader(ctx, params);
     const elapsedMs = performance.now() - start;
     expect(statements.map((entry) => entry.category)).toEqual(categories);
     return { view, elapsedMs, statements };
@@ -103,7 +109,9 @@ async function plans(ctx: SessionContext, statements: Statement[]) {
     return result;
   });
 }
+const paired = process.env["GHOSTMANUAL_OVERVIEW_PAIRED"] === "true";
 const provenance = [
+  ...(paired ? ["src/lib/overview-measure-baseline.ts"] : []),
   "src/lib/overview.ts",
   "src/lib/db.ts",
   "src/lib/session.ts",
@@ -121,6 +129,7 @@ it("measures authorized overview SQL without changing product queries", async ()
   const explanations: {
     profile: string;
     condition: string;
+    variant: "baseline" | "candidate";
     queries: Awaited<ReturnType<typeof plans>>;
   }[] = [];
   let fixture: Awaited<ReturnType<typeof overviewFixture>> | undefined;
@@ -144,6 +153,14 @@ it("measures authorized overview SQL without changing product queries", async ()
     expect(names.every((name) => Number(name.slice(0, 3)) <= 13)).toBe(true);
     migrationHash = createHash("sha256").update(JSON.stringify(names)).digest("hex");
     await assertOverviewEmpty();
+    const readers: { variant: "baseline" | "candidate"; read: typeof getOverview }[] = [
+      { variant: "candidate", read: getOverview },
+    ];
+    if (paired) {
+      const baselinePath = "../../src/lib/overview-measure-baseline.ts";
+      const baseline: { getOverview: typeof getOverview } = await import(baselinePath);
+      readers.unshift({ variant: "baseline", read: baseline.getOverview });
+    }
     for (const [profile, teamCount, perTeam] of [
       ["small", 3, 12],
       ["paged", 25, 60],
@@ -188,13 +205,19 @@ it("measures authorized overview SQL without changing product queries", async ()
       ];
       for (const condition of cases) {
         phase = profile + "_" + condition.label;
-        let captured: Statement[] = [];
+        const captured = new Map<string, Statement[]>();
+        let expectedPayload: string | undefined;
         for (let sample = 0; sample <= 30; sample++) {
+          for (const reader of sample % 2 ? [...readers].reverse() : readers) {
           const params = new URLSearchParams();
           for (const [key, value] of Object.entries(condition.params))
             if (value) params.set(key, value);
-          const { view, elapsedMs, statements } = await capture(actor.ctx, params);
-          captured = statements;
+          const { view, elapsedMs, statements } = await capture(actor.ctx, params, reader.read);
+          captured.set(reader.variant, statements);
+          const payload = JSON.stringify(view);
+          const payloadHash = createHash("sha256").update(payload).digest("hex");
+          expectedPayload ??= payloadHash;
+          expect(payloadHash, "Equivalent baseline/candidate response").toBe(expectedPayload);
           expect(view.counts).toEqual(counts);
           expect(view.teams.length).toBeLessThanOrEqual(20);
           expect(view.teams.every((team) => allowed.includes(team.id))).toBe(true);
@@ -267,12 +290,14 @@ it("measures authorized overview SQL without changing product queries", async ()
           expect(statements[8]?.rows).toBeLessThanOrEqual(21);
           expect(statements[9]?.rows).toBeLessThanOrEqual(231);
           rows.push({
+            variant: reader.variant,
+            payloadHash,
             profile,
             condition: condition.label,
             sample,
             warmup: sample === 0,
             elapsedMs,
-            jsonBytes: Buffer.byteLength(JSON.stringify(view)),
+            jsonBytes: Buffer.byteLength(payload),
             teams: view.teams.length,
             works: works.length,
             statements: statements.map(({ category, sql, ms, rows }) => ({
@@ -283,19 +308,24 @@ it("measures authorized overview SQL without changing product queries", async ()
             })),
           });
         }
-        const queries = await plans(actor.ctx, captured);
-        explanations.push({ profile, condition: condition.label, queries });
-        if (profile === "paged" && condition.label === "first") {
-          const revisions = await database.pool.query<{ n: number }>(
-            "SELECT count(*)::int AS n FROM source_revisions",
-          );
-          const totalRevisions = revisions.rows[0]?.n;
-          if (!totalRevisions) throw new Error("Expected seeded revisions");
-          const fullScanVisits = queries.find((query) => query.category === "works")?.nodes
-            .filter((node) => node.relation === "source_revisions" && node.type === "Seq Scan")
-            .reduce((sum, node) => sum + node.rowVisits, 0);
-          expect(fullScanVisits, "Bound repeated full revision scans").toBeDefined();
-          expect(fullScanVisits).toBeLessThanOrEqual(totalRevisions * 2);
+        }
+        for (const reader of readers) {
+          const statements = captured.get(reader.variant);
+          if (!statements) throw new Error("Expected exact variant statements");
+          const queries = await plans(actor.ctx, statements);
+          explanations.push({ profile, condition: condition.label, variant: reader.variant, queries });
+          if (reader.variant === "candidate" && profile === "paged" && condition.label === "first") {
+            const revisions = await database.pool.query<{ n: number }>(
+              "SELECT count(*)::int AS n FROM source_revisions",
+            );
+            const totalRevisions = revisions.rows[0]?.n;
+            if (!totalRevisions) throw new Error("Expected seeded revisions");
+            const fullScanVisits = queries.find((query) => query.category === "works")?.nodes
+              .filter((node) => node.relation === "source_revisions" && node.type === "Seq Scan")
+              .reduce((sum, node) => sum + node.rowVisits + node.filteredVisits, 0);
+            expect(fullScanVisits, "Bound repeated full revision scans").toBeDefined();
+            expect(fullScanVisits).toBeLessThanOrEqual(totalRevisions * 2);
+          }
         }
       }
       await fixture.cleanup();
@@ -337,34 +367,24 @@ it("measures authorized overview SQL without changing product queries", async ()
           ]),
         ),
       );
-      const summary = [...new Set(rows.map((row) => row.profile + "/" + row.condition))].map(
-        (key) => {
-          const samples = rows.filter(
-            (row) => !row.warmup && row.profile + "/" + row.condition === key,
-          );
-          return {
-            key,
-            samples: samples.length,
-            p50Ms: samples.length
-              ? percentile(
-                  samples.map((row) => row.elapsedMs),
-                  0.5,
-                )
-              : null,
-            p95Ms: samples.length
-              ? percentile(
-                  samples.map((row) => row.elapsedMs),
-                  0.95,
-                )
-              : null,
-          };
-        },
-      );
+      const groupKey = (row: Sample) =>
+        (paired ? row.variant + "/" : "") + row.profile + "/" + row.condition;
+      const summary = [...new Set(rows.map(groupKey))].map((key) => {
+        const samples = rows.filter((row) => !row.warmup && groupKey(row) === key);
+        return {
+          key,
+          samples: samples.length,
+          p50Ms: samples.length ? percentile(samples.map((row) => row.elapsedMs), 0.5) : null,
+          p95Ms: samples.length ? percentile(samples.map((row) => row.elapsedMs), 0.95) : null,
+        };
+      });
       await writeFile(
         "overview-probe.json",
         JSON.stringify(
           {
             schema: 1,
+            paired,
+            baselineCommit: process.env["GHOSTMANUAL_OVERVIEW_BASE_SHA"] ?? null,
             completed: completed && cleanupVerified && connectionsClosed,
             cleanupVerified,
             connectionsClosed,
@@ -385,7 +405,7 @@ it("measures authorized overview SQL without changing product queries", async ()
             statements:
               "10 observed transaction-callback calls; BEGIN/COMMIT outside proxy excluded from per-statement list",
             sampling:
-              "1 warmup plus30 samples per case; fixed small->paged/case order, ANALYZE before each profile, EXPLAIN after each case",
+              "1 warmup plus30 samples per case; fixed small->paged/case order; paired variants alternate AB/BA each sample on one fixture; ANALYZE before each profile, EXPLAIN after each case",
             fixture:
               "Bulk SQL synthetic3x12/25x60 plus own12 and excluded data; not a creation-quota test",
             limits:
