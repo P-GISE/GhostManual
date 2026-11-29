@@ -125,6 +125,7 @@ test("independent browsers poll one team document with scoped resource observati
       "tests/performance/poll-contention.spec.ts",
       "tests/performance/poll-contention.config.ts",
       "tests/performance/poll-process.ts",
+      "tests/performance/poll-listener.ts",
       "tests/performance/poll-monitor.ts",
       "tests/performance/poll-browser.ts",
       "tests/performance/poll-case.ts",

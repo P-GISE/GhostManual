@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { resolve, sep } from "node:path";
+import { appListenerPid } from "./poll-listener.ts";
 
 export function processCounters(stat: string, status: string, hz: number) {
   const end = stat.lastIndexOf(")");
@@ -63,13 +64,7 @@ export async function resourceReader(onStage: (stage: string) => void) {
   const root = "/sys/fs/cgroup";
   const group = resolve(root, "." + cgroup);
   if (!group.startsWith(root + sep)) throw new Error("Unexpected database cgroup");
-  onStage("app_listener");
-  const ids = execFileSync("lsof", ["-t", "-iTCP:3200", "-sTCP:LISTEN"], { encoding: "utf8" })
-    .trim()
-    .split(/\s+/);
-  onStage("app_listener_identity");
-  if (ids.length !== 1 || !/^\d+$/.test(ids[0] ?? "")) throw new Error("Expected one app listener");
-  const pid = ids[0];
+  const pid = await appListenerPid(onStage);
   onStage("clock_ticks");
   const hz = Number(execFileSync("getconf", ["CLK_TCK"], { encoding: "utf8" }).trim());
   let startTicks: number | undefined;
