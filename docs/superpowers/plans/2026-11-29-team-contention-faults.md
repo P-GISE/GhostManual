@@ -23,7 +23,7 @@
 
 ### Task 1: 오류 주입 RED→GREEN
 - [x] 기존 script에 fault env를 줬으나 성공 종료해버리는 RED를46236439337에서 관측했다.
-- [ ] held3 첫 batch에서 잠금 관측 직후 오류를 발생시키고, rollback 후 읽기3개가 settle되는지 기록한다.
+- [x] held3 첫 batch에서 잠금 관측 직후 오류 주입·rollback·읽기3개 settle을46236982371에서 확인했다.
 - [ ] cleanup·진단 phase·연결 종료 검증을 추가하고 JSON completed=false/정확한 phase/잔여0을 확인한다.
 - [ ] 오류 주입 프로세스 성공/정상 probe 실패/권한 회수 실패를 구분해 CI가 실패하게 한다.
 
@@ -38,3 +38,8 @@
 - [ ] 새 하네스·workflow·가이드만 커밋하고 원시 행/commit/hash/표본 수/p50/p95를 검증한다.
 - [ ] 독립 최종 코드 검토·전체 CI·병합 후 PR125 CI를 확인한다.
 - [ ] 새 PR은 별도 병합 지시 전 초안으로 유지한다. 운영·014는 보류한다.
+
+## 실행 기록과 한계
+- 오류 주입 RED46236439337 → held3 fault/정상대조 GREEN46236982371. 최초 typecheck의 config optional/fixture배열 타입은01e870에서 명시했다. 최신 head의 HTTP/전체 CI를 최종 근거로 삼는다.
+- Ruling: 실제 서비스 계정 모델을 거친 합성3계정과 HTTP API를 사용한다. 실제 운영 계정/자료·브라우저 렌더·OCR를 건드리지 않기 위함이며 그 경로의 성능은 별도 측정으로 남는다.
+- Final: minor (deferred): migration preflight가 메인 try/finally 밖에 있어 preflight 실패 시 보고서/명시적 pool.end가 생략될 수 있다. fixture 생성 전이고 CI는 실패하며 worker 종료로 연결은 끝난다. 이 사전 실패의 별도 fault injection은 후속이다.
