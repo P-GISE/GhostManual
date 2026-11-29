@@ -22,7 +22,7 @@
 - 실패를 정상 성능 표본으로 섞거나 실제 화면/운영/OCR로 확대 해석하지 않는가.
 
 ### Task 1: 오류 주입 RED→GREEN
-- [ ] 기존 script에 fault env를 주고 성공 종료해버리는 RED를 관측한다.
+- [x] 기존 script에 fault env를 줬으나 성공 종료해버리는 RED를46236439337에서 관측했다.
 - [ ] held3 첫 batch에서 잠금 관측 직후 오류를 발생시키고, rollback 후 읽기3개가 settle되는지 기록한다.
 - [ ] cleanup·진단 phase·연결 종료 검증을 추가하고 JSON completed=false/정확한 phase/잔여0을 확인한다.
 - [ ] 오류 주입 프로세스 성공/정상 probe 실패/권한 회수 실패를 구분해 CI가 실패하게 한다.
