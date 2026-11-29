@@ -1,4 +1,4 @@
-import { readFile, readdir, readlink } from "node:fs/promises";
+import { readdir, readFile, readlink } from "node:fs/promises";
 
 export function listenerInodes(table: string) {
   const found = new Set<string>();
@@ -6,8 +6,7 @@ export function listenerInodes(table: string) {
     const fields = line.trim().split(/\s+/);
     if (!fields[1]?.endsWith(":0C80") || fields[3] !== "0A") continue;
     const inode = fields[9];
-    if (!inode || !/^\d+$/.test(inode) || inode === "0")
-      throw new Error("Invalid listener inode");
+    if (!inode || !/^\d+$/.test(inode) || inode === "0") throw new Error("Invalid listener inode");
     found.add(inode);
   }
   return [...found];
