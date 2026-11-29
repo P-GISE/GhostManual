@@ -113,3 +113,23 @@ test("a mismatched status identity cannot enable the selected document", async (
   await expect(page.getByRole("button", { name: "직접 작성하기", exact: true })).toBeDisabled();
   await complete();
 });
+
+test("long processing refreshes after completion within 1500ms", async ({ page }) => {
+  let polls = 0;
+  page.on("response", (response) => {
+    if (new URL(response.url()).pathname.endsWith("/revisions/1/status") && response.status() === 200)
+      polls++;
+  });
+  const saved = await pending(page);
+  await expect.poll(() => polls, { timeout: 15000 }).toBeGreaterThanOrEqual(4);
+  await page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname ===
+      "/api/sources/" + saved.id + "/revisions/1/status",
+  );
+  await expect(page.getByRole("button", { name: "직접 작성하기", exact: true })).toBeDisabled();
+  await expect(page.getByRole("link", { name: "v1 원본 내려받기" })).toHaveCount(0);
+  await complete();
+  await expect(page.getByRole("link", { name: "v1 원본 내려받기" })).toBeVisible({ timeout: 1500 });
+  await expect(page.getByRole("button", { name: "직접 작성하기", exact: true })).toBeEnabled();
+});

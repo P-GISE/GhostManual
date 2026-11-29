@@ -21,3 +21,145 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx vitest run --project unit tests/unit/document-progress.test.ts
+  paired:
+    needs: ["security", "regression"]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      baseline-db:
+        image: postgres:18.4-bookworm@sha256:882236b897e39051d2368c5ccc6cda944904723506b2dfc97f2a8f5bc9afa382
+        env:
+          POSTGRES_USER: ghostmanual
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: ghostmanual_latency_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ghostmanual -d ghostmanual_latency_test"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+      candidate-db:
+        image: postgres:18.4-bookworm@sha256:882236b897e39051d2368c5ccc6cda944904723506b2dfc97f2a8f5bc9afa382
+        env:
+          POSTGRES_USER: ghostmanual
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: ghostmanual_latency_test
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ghostmanual -d ghostmanual_latency_test"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      APP_ORIGIN: http://localhost:3200
+      AI_ENABLED: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 4ef4f633b54d78f295f857134815838834c7b04d
+          path: baseline-app
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: candidate-app
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 26.13.1
+      - run: npm ci
+        working-directory: baseline-app
+      - run: npm ci
+        working-directory: candidate-app
+      - run: npx playwright install chromium
+        working-directory: candidate-app
+      - run: npm run build
+        working-directory: baseline-app
+      - run: npm run build
+        working-directory: candidate-app
+      - name: Measure baseline on this runner
+        working-directory: baseline-app
+        env:
+          DATABASE_URL: postgresql://ghostmanual:ci-only-password@localhost:5432/ghostmanual_latency_test
+        run: npx playwright test --config tests/performance/render-latency.config.ts
+      - name: Measure candidate on the same runner
+        working-directory: candidate-app
+        env:
+          DATABASE_URL: postgresql://ghostmanual:ci-only-password@localhost:5433/ghostmanual_latency_test
+        run: npx playwright test --config tests/performance/render-latency.config.ts
+      - name: Verify identical measurement harnesses and paired results
+        if: always()
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import {readFileSync,writeFileSync} from "node:fs";
+          import {createHash} from "node:crypto";
+          import {execFileSync} from "node:child_process";
+          const expected=["4ef4f633b54d78f295f857134815838834c7b04d",process.env.GITHUB_SHA];
+          const reports=[];
+          const harnessFiles=[
+            "tests/performance/render-latency.spec.ts",
+            "tests/performance/render-completion.ts",
+            "tests/performance/render-latency.config.ts",
+            "tests/performance/playwright.config.ts",
+            "tests/performance/team-read-fixture.ts",
+            "tests/performance/setup-latency.ts",
+            "tests/performance/latency-metrics.ts",
+            "tests/fixtures/documents/native/build.ts",
+            "tests/integration/mail-helper.ts",
+          ];
+          const hash=path=>createHash("sha256").update(readFileSync(path)).digest("hex");
+          for(const [index,folder] of ["baseline-app","candidate-app"].entries()) {
+            const checkedOut=execFileSync("git",["-C",folder,"rev-parse","HEAD"],{encoding:"utf8"}).trim();
+            assert.equal(checkedOut,expected[index]);
+            const path=folder+"/render-latency.json";
+            const data=JSON.parse(readFileSync(path,"utf8"));
+            data.eventCommit=data.commit;
+            data.commit=checkedOut;
+            data.comparisonOrder=index+1;
+            for(const [file,digest] of Object.entries(data.harnessHashes))
+              assert.equal(digest,hash(folder+"/"+file));
+            data.comparisonHarnessHashes=Object.fromEntries(harnessFiles.map(file=>[file,hash(folder+"/"+file)]));
+            data.applicationPollHash=hash(folder+"/src/lib/document-progress.ts");
+            for(const key of ["completed","cleanupVerified","connectionsClosed","browserClosed"])
+              assert.equal(data[key],true);
+            assert.equal(data.failureStage,null);
+            assert.equal(data.rows.length,93);
+            assert.equal(data.rows.filter(row=>row.warmup).length,3);
+            for(const group of data.summary) {
+              const samples=data.rows.filter(row=>!row.warmup&&row.group===group.group);
+              assert.equal(samples.length,30);
+              for(const [key,metric] of Object.entries(group.metrics)) {
+                const values=samples.map(row=>row.metrics[key]).sort((a,b)=>a-b);
+                assert(values.every(value=>Number.isFinite(value)&&value>=0));
+                assert.equal(metric.p50Ms,values[14]);
+                assert.equal(metric.p95Ms,values[28]);
+              }
+            }
+            assert(data.rows.filter(row=>row.group==="large").every(row=>row.metrics.sourceBlocks===2000&&row.metrics.shownBlocks===100));
+            assert(data.rows.filter(row=>row.group==="long_completion").every(row=>row.metrics.processingStatusResponses>=4&&row.metrics.actualHeldMs>=row.metrics.requestedHoldMs));
+            data.meanProcessingResponses=data.rows.filter(row=>row.group==="long_completion"&&!row.warmup)
+              .reduce((sum,row)=>sum+row.metrics.processingStatusResponses,0)/30;
+            assert(!/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(JSON.stringify(data)));
+            writeFileSync(path,JSON.stringify(data,null,2));
+            reports.push(data);
+          }
+          assert.deepEqual(reports[0].comparisonHarnessHashes,reports[1].comparisonHarnessHashes);
+          assert.equal(reports[0].cpuModel,reports[1].cpuModel);
+          assert.equal(reports[0].cpuCount,reports[1].cpuCount);
+          assert.equal(reports[0].node,reports[1].node);
+          const metrics=reports.map(data=>data.summary.find(group=>group.group==="long_completion").metrics);
+          for(const key of ["storedToUiObservedMs","storedToPanelObservedMs"]) {
+            assert(metrics[1][key].p50Ms<metrics[0][key].p50Ms);
+            assert(metrics[1][key].p95Ms<metrics[0][key].p95Ms);
+          }
+          assert(reports[1].meanProcessingResponses<=reports[0].meanProcessingResponses*2+1);
+          console.log(JSON.stringify(reports.map(data=>({commit:data.commit,summary:data.summary,meanProcessingResponses:data.meanProcessingResponses}))));
+          NODE
+      - name: Retain paired synthetic evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: long-completion-paired-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            baseline-app/render-latency.json
+            candidate-app/render-latency.json
+          retention-days: 7
+          if-no-files-found: warn
