@@ -1,0 +1,56 @@
+name: Team reads and failure cleanup
+on:
+  push:
+    branches: ["test/team-contention-faults"]
+permissions:
+  contents: read
+jobs:
+  security:
+    uses: ./.github/workflows/security-gate.yml
+  measure:
+    needs: ["security"]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18.4-bookworm@sha256:882236b897e39051d2368c5ccc6cda944904723506b2dfc97f2a8f5bc9afa382
+        env:
+          POSTGRES_USER: ghostmanual
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: ghostmanual_latency_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ghostmanual -d ghostmanual_latency_test"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      DATABASE_URL: postgresql://ghostmanual:ci-only-password@localhost:5432/ghostmanual_latency_test
+      APP_ORIGIN: http://localhost:3200
+      AI_ENABLED: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 26.13.1
+          cache: npm
+      - run: npm ci
+      - run: node --input-type=module -e 'import setup from "./tests/performance/setup-latency.ts"; await setup()'
+      - name: Fault must fail at the held-read boundary
+        run: |
+          if GHOSTMANUAL_STATUS_FAULT=after_lock node tests/performance/measure-status-contention.ts > fault.log 2>&1; then
+            echo "Fault injection did not produce a failure"
+            exit 1
+          fi
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          const data = JSON.parse(readFileSync("status-contention.json", "utf8"));
+          assert.equal(data.completed, false);
+          assert.equal(data.failureStage, "injected_after_lock");
+          assert.equal(data.injectedReads, 3);
+          assert.equal(data.injectedReadsSettled, 3);
+          assert.equal(data.cleanupVerified, true);
+          assert.equal(data.connectionsClosed, true);
+          NODE
