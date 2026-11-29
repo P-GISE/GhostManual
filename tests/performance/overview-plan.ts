@@ -2,16 +2,16 @@ import { z } from "zod";
 
 type Node = {
   "Node Type": string;
-  "Relation Name"?: string;
-  "Index Name"?: string;
+  "Relation Name"?: string | undefined;
+  "Index Name"?: string | undefined;
   "Actual Rows": number;
   "Actual Loops": number;
-  "Rows Removed by Filter"?: number;
-  "Shared Hit Blocks"?: number;
-  "Shared Read Blocks"?: number;
-  "Temp Read Blocks"?: number;
-  "Temp Written Blocks"?: number;
-  Plans?: Node[];
+  "Rows Removed by Filter"?: number | undefined;
+  "Shared Hit Blocks"?: number | undefined;
+  "Shared Read Blocks"?: number | undefined;
+  "Temp Read Blocks"?: number | undefined;
+  "Temp Written Blocks"?: number | undefined;
+  Plans?: Node[] | undefined;
 };
 const number = z.number().finite().nonnegative();
 const node: z.ZodType<Node> = z.lazy(() =>

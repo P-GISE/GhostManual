@@ -203,6 +203,18 @@ it("measures authorized overview SQL without changing product queries", async ()
           expect(view.personal?.id === actor.ctx.workspaceId || view.personal === null).toBe(true);
           const groups = [...view.teams, ...(view.personal ? [view.personal] : [])];
           const works = groups.flatMap((team) => team.works);
+          const expectedTeams = condition.label === "miss" ? 0 :
+            condition.label === "work_next" || condition.label === "late_search" ? 1 :
+            condition.label === "team_next" ? 5 : Math.min(20, teamCount);
+          const expectedWorks = condition.label === "miss" ? 0 :
+            condition.label === "work_next" ? Math.min(10, perTeam - 10) :
+            condition.label === "late_search" ? 1 :
+            condition.label === "team_next" ? 60 :
+            condition.label === "search" ? expectedTeams * Math.min(10, perTeam / 6) + 2 :
+            condition.label === "published" ? expectedTeams * Math.min(10, perTeam / 3) + 4 :
+            expectedTeams * 10 + 10;
+          expect(view.teams).toHaveLength(expectedTeams);
+          expect(works).toHaveLength(expectedWorks);
           expect(groups.every((team) => team.works.length <= 10)).toBe(true);
           expect(view.personal?.works.every((work) => work.createdByName === null) ?? true).toBe(
             true,
