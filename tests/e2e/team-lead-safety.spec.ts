@@ -138,7 +138,12 @@ test("unconfirmed transfer blocks resubmission until a read-only refresh succeed
   expect(writes).toBe(1);
 });
 
-for (const phase of ["workspace list", "workspace switch", "alignment failure"] as const) {
+for (const phase of [
+  "workspace list",
+  "workspace switch",
+  "alignment failure",
+  "switch failure",
+] as const) {
   test(`lead actions wait for session alignment: ${phase}`, async ({ page }) => {
     const value = team();
     await mockTeam(page, () => value);
@@ -150,7 +155,7 @@ for (const phase of ["workspace list", "workspace switch", "alignment failure"] 
     let switched = false;
     let writes = 0;
     await page.route("**/api/workspaces", async (route) => {
-      if (phase === "workspace switch" && !switched)
+      if ((phase === "workspace switch" || phase === "switch failure") && !switched)
         return route.fulfill({
           json: [{ id: teamId, name: value.name, role: "admin", current: false }],
         });
@@ -169,6 +174,11 @@ for (const phase of ["workspace list", "workspace switch", "alignment failure"] 
       expect(route.request().postDataJSON()).toEqual({ workspaceId: teamId });
       reached = true;
       await gate;
+      if (phase === "switch failure")
+        return route.fulfill({
+          status: 503,
+          json: { error: { code: "unavailable", message: "합성 세션 확인 실패", retryable: false } },
+        });
       switched = true;
       await route.fulfill({ json: { ok: true } });
     });
@@ -191,11 +201,11 @@ for (const phase of ["workspace list", "workspace switch", "alignment failure"] 
       await expect(page.getByRole("status").filter({ hasText: "이 팀 문서함으로 전환" })).toBeVisible();
       await expect(page.getByLabel("초대할 사람의 이메일")).toBeDisabled();
       await page.getByRole("tab", { name: "팀 설정", exact: true }).click();
-      await expect(page.getByRole("button", { name: "이름 저장", exact: true })).toBeDisabled();
+      await expect(page.getByLabel("팀 이름 바꾸기")).toBeDisabled();
       await page.getByRole("tab", { name: "팀원·초대", exact: true }).click();
       expect(writes).toBe(0);
       release();
-      if (phase === "alignment failure") {
+      if (phase === "alignment failure" || phase === "switch failure") {
         await expect(page.getByRole("alert").filter({ hasText: "합성 세션 확인 실패" })).toBeVisible();
         await expect(transfer).toBeDisabled();
         expect(writes).toBe(0);

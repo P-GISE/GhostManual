@@ -42,7 +42,7 @@ export function TeamPage({ id }: { readonly id: string }) {
   const [team, setTeam] = useState<Team | null>(null);
   const [tab, setTab] = useState<TabId | null>(null);
   const [created, setCreated] = useState(false);
-  // 업무·양식 목록과 새 업무 등록은 세션의 문서함을 따른다. 세션이 이 팀일 때만 그 탭을 그린다.
+  // 세션 정렬을 마친 현재 팀에서만 목록을 표시하고 변경 작업을 허용한다.
   const [aligned, setAligned] = useState(false);
   const [me, setMe] = useState("");
   const [email, setEmail] = useState("");
@@ -59,6 +59,7 @@ export function TeamPage({ id }: { readonly id: string }) {
   currentId.current = id;
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
+  const sessionAligned = aligned && team?.id === id;
   const load = useCallback(
     (keepInputs = false) =>
       read(`/api/workspaces/${id}/members`, teamSchema).then((current) => {
@@ -120,7 +121,8 @@ export function TeamPage({ id }: { readonly id: string }) {
     else if (transfer) document.getElementById(`transfer-confirm-${transfer}`)?.focus();
   }, [transfer, busy, uncertain]);
   async function act(work: () => Promise<unknown>, done: string, after?: () => void) {
-    if (acting.current || recheckRequired.current || currentId.current !== id) return false;
+    if (!sessionAligned || acting.current || recheckRequired.current || currentId.current !== id)
+      return false;
     acting.current = true;
     setBusy(true);
     setError("");
@@ -178,7 +180,7 @@ export function TeamPage({ id }: { readonly id: string }) {
       if (alive.current) setBusy(false);
     }
   }
-  const blocked = busy || uncertain;
+  const blocked = !sessionAligned || busy || uncertain;
   function choose(next: TabId) {
     setTab(next);
     setCreated(false);
@@ -301,6 +303,7 @@ export function TeamPage({ id }: { readonly id: string }) {
         </span>{" "}
         <span className="help">팀원 {team.members.length}명</span>
       </p>
+      {!sessionAligned && (active === "members" || active === "settings") && waiting}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -337,7 +340,7 @@ export function TeamPage({ id }: { readonly id: string }) {
               평소 쓰던 업무 파일을 올리면 매뉴얼 초안을 만들 수 있습니다. 초대는 나중에 "팀원·초대"
               탭에서 언제든 더 할 수 있습니다.
             </p>
-            {aligned ? (
+            {sessionAligned ? (
               <div className="actions">
                 <Link className="button" href="/sources/new">
                   새 업무 등록
@@ -374,8 +377,8 @@ export function TeamPage({ id }: { readonly id: string }) {
             ))}
           </div>
           <div id={`panel-${active}`} role="tabpanel" aria-labelledby={`tab-${active}`}>
-            {active === "works" && (aligned ? <ManualList /> : waiting)}
-            {active === "forms" && (aligned ? <TemplateList /> : waiting)}
+            {active === "works" && (sessionAligned ? <ManualList /> : waiting)}
+            {active === "forms" && (sessionAligned ? <TemplateList /> : waiting)}
             {active === "progress" && <TeamProgress id={id} />}
             {active === "members" && (
               <>

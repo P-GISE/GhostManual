@@ -45,6 +45,7 @@ test("lead confirmation supports keyboard cancellation and completion focus", as
   });
   await page.goto(`/teams/${teamId}?tab=members`);
   const start = page.getByRole("button", { name: "합성 후임에게 관리자 넘기기", exact: true });
+  await expect(start).toBeEnabled();
   await start.focus();
   await start.press("Enter");
   const confirm = page.getByRole("button", { name: "넘기기 확인", exact: true });
