@@ -39,18 +39,8 @@ jobs:
           node-version: 26.13.1
           cache: npm
       - run: npm ci
-      - name: Normalize regression source during bootstrap
-        run: npx biome check --write src/lib/overview.ts tests/integration/overview.test.ts tests/performance/overview-*.ts tests/performance/overview.config.ts tests/unit/overview-plan.test.ts
-      - name: Retain normalized bootstrap source
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: overview-read-source-${{ github.run_id }}
-          path: |
-            src/lib/overview.ts
-            tests/integration/overview.test.ts
-            tests/performance/overview-probe.test.ts
-          retention-days: 7
+      - name: Check committed regression source
+        run: npx biome check src/lib/overview.ts tests/integration/overview.test.ts tests/performance/overview-*.ts tests/performance/overview.config.ts tests/unit/overview-plan.test.ts
       - name: Prepare pinned baseline without replacing product source
         run: |
           set -euo pipefail

@@ -23,10 +23,10 @@
 
 ## Steps
 - [x] #132 최신 CI6 통과/변경 없음 확인, 사용자 지시로 병합95285827d3c70a392c2a97c397a0caac8e228477. 자동 배포 false 확인.
-- [ ] 기존SQL 그대로 대형 첫 화면 EXPLAIN의 revision Seq Scan 방문량 <= 테이블행수×2 회귀가 실패하는지 확인. 이는 고유 자료 수가 아닌 같은 물리 scan leaf의 rows×loops 합이다.
-- [ ] rank SQL 최소 수정 및 다중 팀/과거이력 회귀 추가. 업무 순서는 source created_at/id이며 revision timestamp가 아니다.
-- [ ] 기존14조건 준비1+30회씩 baseline/candidate 교차 측정. 동일 응답 digest·건수·권한과candidate scan budget 검증. baseline plan은 측정하며 budget 통과를 요구하지 않는다.
-- [ ] 실패 보고·정리·연결·001~013 유지·원본 해시·고정baseline/dependency 검증, 원시값 독립 재계산.
+- [x] 기존SQL 그대로 대형 첫 화면 EXPLAIN의 revision Seq Scan 방문량 <= 테이블행수×2 회귀가 실패하는지 확인. 이는 고유 자료 수가 아닌 같은 물리 scan leaf의 rows×loops 합이다.
+- [x] rank SQL 최소 수정 및 다중 팀/과거이력 회귀 추가. 업무 순서는 source created_at/id이며 revision timestamp가 아니다.
+- [x] 기존14조건 준비1+30회씩 baseline/candidate 교차 측정. 동일 응답 digest·건수·권한과candidate scan budget 검증. baseline plan은 측정하며 budget 통과를 요구하지 않는다.
+- [x] 실패 보고·정리·연결·001~013 유지·원본 해시·고정baseline/dependency 검증, 원시값 독립 재계산.
 - [ ] 최신 전체CI·E2E/접근성·독립 코드 검토. 새 PR은 초안으로 남긴다.
 
 ## Acceptance
