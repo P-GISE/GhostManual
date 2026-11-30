@@ -79,7 +79,7 @@ test("a team admin invites a member, both work in the team library, and a remove
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   // 신입을 내보내도 신입이 올린 업무는 팀에 남는다.
-  await team.getByRole("link", { name: "정산팀 팀 화면 열기" }).click();
+  await team.getByRole("link", { name: "정산팀", exact: true }).click();
   // 팀 화면은 업무 탭으로 열리고, 초대와 팀원은 "팀원·초대" 탭에 있다.
   await expect(page.getByRole("tab", { name: "업무" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tabpanel").getByText("신입이 올린 업무").first()).toBeVisible();

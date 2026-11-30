@@ -286,9 +286,14 @@ export function Hub() {
         )}
         <ul className="task-list">
           {visible.map(({ work, state }) => {
-            const home = work.manualId ? `/manuals/${work.manualId}` : `/sources/${work.id}`;
+            // 줄을 누르면 지금 할 일 화면으로 간다. 답할 질문이 남았으면 그것이 상태다.
+            const home = state.action.href;
+            const status =
+              work.openQuestions > 0
+                ? { label: `답할 질문 ${work.openQuestions}개`, tone: "review" }
+                : state.status;
             return (
-              <li key={work.id} className="task-card">
+              <li key={work.id} className="task-card hub-row">
                 <span className={`task-icon ${work.kind}`} aria-hidden="true">
                   {work.kind === "file" ? (work.fileType ?? "xlsx").toUpperCase() : "TXT"}
                 </span>
@@ -304,22 +309,12 @@ export function Hub() {
                     </Link>
                   </h3>
                   <p className="task-meta">
-                    <span>버전 {work.revision}개</span>
                     {work.createdByName && <span>올린 사람 {work.createdByName}</span>}
+                    <span>버전 {work.revision}개</span>
                     {work.provenance === "example" && <span>합성 예제</span>}
                   </p>
                 </div>
-                <span className={`task-status ${state.status.tone}`}>{state.status.label}</span>
-                <Link
-                  className={
-                    state.action.primary ? "button task-action" : "button secondary task-action"
-                  }
-                  href={state.action.href}
-                  aria-disabled={busy}
-                  onClick={enter(personal ? null : group.id, state.action.href)}
-                >
-                  {state.action.label}
-                </Link>
+                <span className={`task-status ${status.tone}`}>{status.label}</span>
               </li>
             );
           })}
@@ -355,7 +350,8 @@ export function Hub() {
         내 문서함
       </h1>
       <p className="muted">
-        내가 속한 팀의 업무와 매뉴얼을 한곳에서 봅니다. 팀 이름을 누르면 그 팀으로 들어갑니다.
+        내가 속한 팀의 업무와 매뉴얼을 한곳에서 봅니다. 팀 이름을 누르면 팀 화면이 열리고, 팀원
+        초대와 양식은 거기서 합니다.
       </p>
       <div className="task-toolbar">
         <div className="task-search">
@@ -507,26 +503,6 @@ export function Hub() {
                         onClick={enter(team.id, "/sources/new")}
                       >
                         새 업무 등록
-                      </Link>
-                      {team.role === "admin" && (
-                        <Link
-                          className="button secondary"
-                          href={`/teams/${team.id}?tab=members`}
-                          aria-label={`${team.name} 팀원 초대`}
-                          aria-disabled={busy}
-                          onClick={enter(team.id, `/teams/${team.id}?tab=members`)}
-                        >
-                          팀원 초대
-                        </Link>
-                      )}
-                      <Link
-                        className="button secondary"
-                        href={`/teams/${team.id}`}
-                        aria-label={`${team.name} 팀 화면 열기`}
-                        aria-disabled={busy}
-                        onClick={enter(team.id, `/teams/${team.id}`)}
-                      >
-                        팀 화면 열기
                       </Link>
                     </span>
                   </div>
