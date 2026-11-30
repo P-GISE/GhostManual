@@ -1,8 +1,9 @@
 "use client";
 import { HTTPError } from "ky";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import { message, read } from "../lib/client";
+import { kst, message, read } from "../lib/client";
 import { progressStep, progressSteps } from "../lib/task-state";
 
 const progressSchema = z.object({
@@ -129,7 +130,9 @@ export function TeamProgress({ id }: { readonly id: string }) {
                   const current = progressStep(work);
                   return (
                     <tr key={work.id}>
-                      <th scope="row">{work.manualTitle ?? work.title}</th>
+                      <th scope="row">
+                        <Link href={`/sources/${work.id}`}>{work.manualTitle ?? work.title}</Link>
+                      </th>
                       <td>{work.createdByName ?? "-"}</td>
                       <td>
                         <ol className="progress-steps">
@@ -151,11 +154,7 @@ export function TeamProgress({ id }: { readonly id: string }) {
                         </ol>
                       </td>
                       <td>
-                        {new Date(work.revisionAt).toLocaleDateString("ko-KR", {
-                          month: "long",
-                          day: "numeric",
-                        })}{" "}
-                        · 버전 {work.revision}개
+                        {kst(work.revisionAt).slice(0, 10)} · 버전 {work.revision}개
                       </td>
                     </tr>
                   );

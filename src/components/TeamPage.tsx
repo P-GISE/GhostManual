@@ -261,7 +261,7 @@ export function TeamPage({ id }: { readonly id: string }) {
       </div>
       {team.invites.length > 0 && (
         <>
-          <h3>수락을 기다리는 초대</h3>
+          <h3 className="spaced">수락을 기다리는 초대</h3>
           <ul className="template-rows">
             {team.invites.map((pending) => (
               <li key={pending.id}>
@@ -291,7 +291,9 @@ export function TeamPage({ id }: { readonly id: string }) {
   );
   return (
     <>
-      <Link href="/library">내 문서함</Link>
+      <p className="team-crumb">
+        <Link href="/library">내 문서함</Link> › 팀 관리
+      </p>
       <h1 id="team-heading" tabIndex={-1}>
         {team.name}
       </h1>

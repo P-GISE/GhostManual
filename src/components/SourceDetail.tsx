@@ -282,101 +282,105 @@ export function SourceDetail({
     !!source.extraction && !["ready", "limited"].includes(source.extraction.status);
   const sourceLabel = fileTypeLabels[source.fileType ?? "xlsx"] ?? "업무 파일";
   const manualPanel = reader ? null : (
-    <aside className="panel">
-      <h2>매뉴얼 만들기</h2>
-      <p>업무 목적과 순서, 주의 사항을 정리한 다음 직접 검수합니다.</p>
-      {templatesLoading && <p role="status">양식 목록을 불러오고 있습니다.</p>}
-      {templatesError && (
-        <div className="notice">
-          <p role="alert">{templatesError}</p>
+    <div className="stack">
+      <aside className="panel">
+        <h2>매뉴얼 만들기</h2>
+        <p>업무 목적과 순서, 주의 사항을 정리한 다음 직접 검수합니다.</p>
+        {templatesLoading && <p role="status">양식 목록을 불러오고 있습니다.</p>}
+        {templatesError && (
+          <div className="notice">
+            <p role="alert">{templatesError}</p>
+            <button
+              type="button"
+              className="secondary"
+              disabled={templatesLoading || busy}
+              onClick={() => {
+                setTemplatesLoading(true);
+                setError("");
+                setTemplateAttempt((attempt) => attempt + 1);
+              }}
+            >
+              양식 목록 다시 불러오기
+            </button>
+          </div>
+        )}
+        {!templatesLoading && !templatesError && templates.length > 0 && (
+          <>
+            <label htmlFor="manual-template">매뉴얼 항목</label>
+            <select
+              id="manual-template"
+              value={templateId}
+              onChange={(event) => setTemplateId(event.target.value)}
+            >
+              {templates.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  양식: {entry.name}
+                </option>
+              ))}
+              <option value="">기본 항목(양식 없음)</option>
+            </select>
+          </>
+        )}
+        <div className="actions">
+          <button
+            type="button"
+            onClick={() => create(false)}
+            disabled={busy || editing || sourceBlocked}
+          >
+            직접 작성하기
+          </button>
           <button
             type="button"
             className="secondary"
-            disabled={templatesLoading || busy}
-            onClick={() => {
-              setTemplatesLoading(true);
-              setError("");
-              setTemplateAttempt((attempt) => attempt + 1);
-            }}
+            onClick={() => create(true)}
+            disabled={
+              busy ||
+              editing ||
+              sourceBlocked ||
+              templatesLoading ||
+              !!templatesError ||
+              source.extraction?.status === "limited"
+            }
           >
-            양식 목록 다시 불러오기
+            AI 초안 요청
           </button>
         </div>
-      )}
-      {!templatesLoading && !templatesError && templates.length > 0 && (
-        <>
-          <label htmlFor="manual-template">매뉴얼 항목</label>
-          <select
-            id="manual-template"
-            value={templateId}
-            onChange={(event) => setTemplateId(event.target.value)}
-          >
-            {templates.map((entry) => (
-              <option key={entry.id} value={entry.id}>
-                양식: {entry.name}
-              </option>
-            ))}
-            <option value="">기본 항목(양식 없음)</option>
-          </select>
-        </>
-      )}
-      <div className="actions">
-        <button
-          type="button"
-          onClick={() => create(false)}
-          disabled={busy || editing || sourceBlocked}
-        >
-          직접 작성하기
-        </button>
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => create(true)}
-          disabled={
-            busy ||
-            editing ||
-            sourceBlocked ||
-            templatesLoading ||
-            !!templatesError ||
-            source.extraction?.status === "limited"
-          }
-        >
-          AI 초안 요청
-        </button>
-      </div>
-      <p className="help">
-        {source.kind === "file" && source.fileType !== "xlsx" && source.fileType !== null
-          ? "문서 원본·추출 본문·표 값·OCR 결과는 자동으로 AI에 보내지 않습니다. 업무 제목·구조·변경 위치와 작성한 답변으로 초안을 만듭니다. 설명·답변에 개인정보나 기밀이 없는지 확인하세요."
-          : source.kind === "file"
-            ? "업무 제목·시트 구조·변경 수식·버전별 질문과 답변을 AI에 보내 초안을 만듭니다. 제목·시트 이름·수식·답변에 개인정보나 기밀이 없는지 확인하세요. 첫 행을 포함한 셀 값과 원본 파일은 보내지 않습니다. 답하지 않은 질문은 확인 필요 항목으로 남습니다."
-            : "AI가 비활성화됐거나 연결할 수 없으면 생성 불가 안내를 표시합니다. 합성 예제는 미리 작성된 문서입니다."}
-      </p>
-      {sourceBlocked && (
-        <p className="notice" role="status">
-          문서 확인이 완료되기 전에는 매뉴얼을 만들거나 게시할 수 없습니다.
+        <p className="help">
+          {source.kind === "file" && source.fileType !== "xlsx" && source.fileType !== null
+            ? "문서 원본·추출 본문·표 값·OCR 결과는 자동으로 AI에 보내지 않습니다. 업무 제목·구조·변경 위치와 작성한 답변으로 초안을 만듭니다. 설명·답변에 개인정보나 기밀이 없는지 확인하세요."
+            : source.kind === "file"
+              ? "업무 제목·시트 구조·변경 수식·버전별 질문과 답변을 AI에 보내 초안을 만듭니다. 제목·시트 이름·수식·답변에 개인정보나 기밀이 없는지 확인하세요. 첫 행을 포함한 셀 값과 원본 파일은 보내지 않습니다. 답하지 않은 질문은 확인 필요 항목으로 남습니다."
+              : "AI가 비활성화됐거나 연결할 수 없으면 생성 불가 안내를 표시합니다. 합성 예제는 미리 작성된 문서입니다."}
         </p>
-      )}
-      {!reader && (
-        <SourceMove
-          key={id}
-          id={id}
-          disabled={busy || editing}
-          onBusy={setBusy}
-          onMoved={setMovedTarget}
-        />
-      )}
-      {busy && <p role="status">요청을 처리하고 있습니다.</p>}
-      {source.canDelete ? (
-        <SourceDelete
-          confirmed={deleteConfirmed}
-          disabled={busy || editing}
-          onConfirm={setDeleteConfirmed}
-          onDelete={remove}
-        />
-      ) : (
-        <p className="help">이 업무는 올린 사람과 팀 관리자만 삭제할 수 있습니다.</p>
-      )}
-    </aside>
+        {sourceBlocked && (
+          <p className="notice" role="status">
+            문서 확인이 완료되기 전에는 매뉴얼을 만들거나 게시할 수 없습니다.
+          </p>
+        )}
+        {!reader && (
+          <SourceMove
+            key={id}
+            id={id}
+            disabled={busy || editing}
+            onBusy={setBusy}
+            onMoved={setMovedTarget}
+          />
+        )}
+        {busy && <p role="status">요청을 처리하고 있습니다.</p>}
+      </aside>
+      <aside className="panel" aria-label="업무 삭제">
+        {source.canDelete ? (
+          <SourceDelete
+            confirmed={deleteConfirmed}
+            disabled={busy || editing}
+            onConfirm={setDeleteConfirmed}
+            onDelete={remove}
+          />
+        ) : (
+          <p className="help">이 업무는 올린 사람과 팀 관리자만 삭제할 수 있습니다.</p>
+        )}
+      </aside>
+    </div>
   );
   if (source.kind === "file")
     return (
