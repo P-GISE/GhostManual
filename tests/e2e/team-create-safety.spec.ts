@@ -189,7 +189,7 @@ test("pending team creation prevents a competing Hub session switch", async ({ p
     const work = page.getByRole("link", { name: "합성 팀 업무", exact: true });
     await expect(work).toHaveAttribute("aria-disabled", "true");
     await work.dispatchEvent("click");
-    for (const name of ["합성 업무 팀", "합성 업무 팀 팀원 초대", "합성 업무 팀 팀 화면 열기"]) {
+    for (const name of ["합성 업무 팀", "합성 업무 팀에 새 업무 등록"]) {
       const link = page.getByRole("link", { name, exact: true });
       await expect(link).toHaveAttribute("aria-disabled", "true");
       await link.dispatchEvent("click");

@@ -29,7 +29,9 @@ test("my library shows every team's work and opens it in the right team", async 
   await expect(team.getByRole("link", { name: "허브에서 볼 업무" })).toBeVisible();
   await expect(team.getByText("올린 사람 허브 담당자", { exact: true })).toBeVisible();
   await expect(team.getByText("매뉴얼 없음", { exact: true })).toBeVisible();
-  await expect(team.getByRole("link", { name: "허브 팀 팀원 초대" })).toBeVisible();
+  // 초대와 팀 화면 단추는 내 문서함에 두지 않는다. 팀 이름을 눌러 팀 화면에서 한다.
+  await expect(team.getByRole("link", { name: "허브 팀 팀원 초대" })).toHaveCount(0);
+  await expect(team.getByRole("link", { name: "허브 팀", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   // 찾기와 거르기는 모든 팀에 한 번에 적용된다.
