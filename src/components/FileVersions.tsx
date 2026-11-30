@@ -51,25 +51,44 @@ export const who = (r: { uploadedByName: string | null; uploadedByDepartment: st
     ? `${r.uploadedByName}${r.uploadedByDepartment ? ` (${r.uploadedByDepartment})` : ""}`
     : "기록 없음";
 
+type Reply = { answer: string } | { skipped: true };
+
 function QuestionCard({
   question,
   label,
   readOnly,
   save,
+  checking,
+  saveFollowup,
 }: {
   readonly question: Question;
   readonly label: string;
   readonly readOnly: boolean;
-  readonly save: (body: { answer: string } | { skipped: true }) => Promise<boolean>;
+  readonly save: (body: Reply) => Promise<boolean>;
+  readonly checking: boolean;
+  readonly saveFollowup: (body: Reply) => Promise<boolean>;
 }) {
   const [editing, setEditing] = useState(question.answer === null && !question.skipped);
   const [answer, setAnswer] = useState(question.answer ?? "");
+  const followup = question.followup;
+  const [followupEditing, setFollowupEditing] = useState(
+    followup !== null && followup.answer === null && !followup.skipped,
+  );
+  const [followupAnswer, setFollowupAnswer] = useState(followup?.answer ?? "");
   const [busy, setBusy] = useState(false);
   const id = `answer-${question.id}`;
-  async function submit(body: { answer: string } | { skipped: true }) {
+  async function submit(body: Reply) {
     setBusy(true);
     try {
       if (await save(body)) setEditing(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function submitFollowup(body: Reply) {
+    setBusy(true);
+    try {
+      if (await saveFollowup(body)) setFollowupEditing(false);
     } finally {
       setBusy(false);
     }
@@ -128,6 +147,67 @@ function QuestionCard({
           )}
         </>
       )}
+      {checking && <p className="help">답을 확인하고 있습니다.</p>}
+      {followup && (
+        <fieldset className="followup" aria-label={`추가 확인: ${followup.question}`}>
+          <div className="question-meta">
+            <span className="help">한 가지만 더 여쭙니다</span>
+            {followup.answer === null && !followup.skipped && (
+              <span className="badge">추가 확인(선택)</span>
+            )}
+          </div>
+          <p className="question-text">{followup.question}</p>
+          {followupEditing && !readOnly ? (
+            <>
+              <label htmlFor={`followup-${question.id}`}>추가 확인 답</label>
+              <textarea
+                id={`followup-${question.id}`}
+                disabled={busy}
+                rows={3}
+                maxLength={2000}
+                value={followupAnswer}
+                onChange={(e) => setFollowupAnswer(e.target.value)}
+              />
+              <div className="actions">
+                <button
+                  type="button"
+                  disabled={busy || !followupAnswer.trim()}
+                  onClick={() => submitFollowup({ answer: followupAnswer.trim() })}
+                >
+                  추가 확인 저장
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => submitFollowup({ skipped: true })}
+                >
+                  넘어가기
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              {followup.answer !== null ? (
+                <p className="answer">{followup.answer}</p>
+              ) : (
+                <p className="help">{followup.skipped ? "넘어감" : "답하지 않음"}</p>
+              )}
+              {!readOnly && (
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setFollowupEditing(true)}
+                  >
+                    {followup.answer !== null ? "추가 확인 수정" : "추가 확인에 답"}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </fieldset>
+      )}
     </fieldset>
   );
 }
@@ -154,6 +234,8 @@ export function FileVersions({
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [checking, setChecking] = useState<string[]>([]);
+  const [followupNotice, setFollowupNotice] = useState("");
   const selectionRequest = useRef(0);
   const listRequest = useRef(0);
   const query = reader ? "?view=shared" : "";
@@ -322,18 +404,11 @@ export function FileVersions({
       onBusyChange(false);
     }
   }
-  async function answer(question: Question, body: { answer: string } | { skipped: true }) {
+  async function answer(question: Question, body: Reply, followup = false) {
     if (!selected) return false;
     const request = selectionRequest.current;
-    setError("");
-    try {
-      const updated = questionResultSchema.parse(
-        await http
-          .put(`/api/sources/${id}/revisions/${selected.revision}/questions/${question.id}`, {
-            json: body,
-          })
-          .json(),
-      );
+    const url = `/api/sources/${id}/revisions/${selected.revision}/questions/${question.id}`;
+    const apply = (updated: Question) =>
       setSelected((current) =>
         request === selectionRequest.current && current?.revisionId === selected.revisionId
           ? {
@@ -342,13 +417,38 @@ export function FileVersions({
             }
           : current,
       );
+    setError("");
+    try {
+      const updated = questionResultSchema.parse(
+        await http.put(followup ? `${url}/followup` : url, { json: body }).json(),
+      );
+      apply(updated);
       void refresh().catch(async (e) => setError(await message(e)));
+      // 답은 이미 저장됐다. 후속 질문 판단은 따로 부르고, 실패해도 조용히 넘어간다.
+      if (!followup && updated.answer !== null && !updated.followupChecked) {
+        setChecking((ids) => [...ids, updated.id]);
+        void http
+          .post(`${url}/followup`)
+          .json()
+          .then((value) => {
+            const judged = questionResultSchema.parse(value);
+            apply(judged);
+            if (judged.followup && request === selectionRequest.current)
+              setFollowupNotice(`추가 질문이 생겼습니다. ${judged.followup.question}`);
+          })
+          .catch(() => {})
+          .finally(() => setChecking((ids) => ids.filter((item) => item !== updated.id)));
+      }
       return true;
     } catch (e) {
       if (request === selectionRequest.current) setError(await message(e));
       return false;
     }
   }
+  const openFollowups =
+    selected?.questions.filter(
+      (q) => q.followup && q.followup.answer === null && !q.followup.skipped,
+    ).length ?? 0;
   const label = (q: Question) =>
     questionLabels[q.kind] ??
     q.groupPositions.map((p) => changeLabels[selected?.changes[p]?.kind ?? ""] ?? "").join(" · ");
@@ -567,14 +667,22 @@ export function FileVersions({
                     {selected.questions.length}개 중{" "}
                     {selected.questions.filter((q) => q.answer !== null).length}개 답함 · 답하지
                     않은 질문은 매뉴얼 "확인 필요"에 남습니다.
+                    {openFollowups > 0 && ` 추가 확인(선택) ${openFollowups}개가 있습니다.`}
                   </p>
+                  {followupNotice && (
+                    <p role="status" className="visually-hidden">
+                      {followupNotice}
+                    </p>
+                  )}
                   {selected.questions.map((q) => (
                     <QuestionCard
-                      key={`${q.id}-${q.answer}-${q.skipped}`}
+                      key={`${q.id}-${q.answer}-${q.skipped}-${JSON.stringify(q.followup)}`}
                       question={q}
                       label={label(q)}
                       readOnly={reader}
                       save={(body) => answer(q, body)}
+                      checking={checking.includes(q.id)}
+                      saveFollowup={(body) => answer(q, body, true)}
                     />
                   ))}
                 </>

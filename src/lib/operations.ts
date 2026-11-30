@@ -128,6 +128,8 @@ export async function reserveGlobalAi(): Promise<boolean> {
 }
 // Counts one change-question AI call against the global and per-workspace daily limits; false when used up.
 export const reserveChangeAi = (ctx: SessionContext) => reserveDailyAi(ctx, "change", 30);
+// 작성자 후속 질문 판단은 문서함당 하루 30회.
+export const reserveFollowupAi = (ctx: SessionContext) => reserveDailyAi(ctx, "followup", 30);
 // 양식 읽기(항목 정리)는 문서함당 하루 5회.
 export const reserveTemplateAi = (ctx: SessionContext) => reserveDailyAi(ctx, "template", 5);
 async function reserveDailyAi(ctx: SessionContext, kind: string, max: number): Promise<boolean> {
