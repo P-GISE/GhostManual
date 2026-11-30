@@ -53,6 +53,84 @@ export const who = (r: { uploadedByName: string | null; uploadedByDepartment: st
 
 type Reply = { answer: string } | { skipped: true };
 
+function FollowupCard({
+  questionId,
+  followup,
+  readOnly,
+  busy,
+  save,
+}: {
+  readonly questionId: string;
+  readonly followup: NonNullable<Question["followup"]>;
+  readonly readOnly: boolean;
+  readonly busy: boolean;
+  readonly save: (body: Reply) => Promise<boolean>;
+}) {
+  const [followupEditing, setFollowupEditing] = useState(
+    followup.answer === null && !followup.skipped,
+  );
+  const [followupAnswer, setFollowupAnswer] = useState(followup.answer ?? "");
+  async function submitFollowup(body: Reply) {
+    if (await save(body)) setFollowupEditing(false);
+  }
+  return (
+    <fieldset className="followup" aria-label={`추가 확인: ${followup.question}`}>
+      <div className="question-meta">
+        <span className="help">한 가지만 더 여쭙니다</span>
+        {followup.answer === null && !followup.skipped && (
+          <span className="badge">추가 확인(선택)</span>
+        )}
+      </div>
+      <p className="question-text">{followup.question}</p>
+      {followupEditing && !readOnly ? (
+        <>
+          <label htmlFor={`followup-${questionId}`}>추가 확인 답</label>
+          <textarea
+            id={`followup-${questionId}`}
+            disabled={busy}
+            rows={3}
+            maxLength={2000}
+            value={followupAnswer}
+            onChange={(e) => setFollowupAnswer(e.target.value)}
+          />
+          <div className="actions">
+            <button
+              type="button"
+              disabled={busy || !followupAnswer.trim()}
+              onClick={() => submitFollowup({ answer: followupAnswer.trim() })}
+            >
+              추가 확인 저장
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() => submitFollowup({ skipped: true })}
+            >
+              넘어가기
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          {followup.answer !== null ? (
+            <p className="answer">{followup.answer}</p>
+          ) : (
+            <p className="help">{followup.skipped ? "넘어감" : "답하지 않음"}</p>
+          )}
+          {!readOnly && (
+            <div className="actions">
+              <button type="button" className="secondary" onClick={() => setFollowupEditing(true)}>
+                {followup.answer !== null ? "추가 확인 수정" : "추가 확인에 답"}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </fieldset>
+  );
+}
+
 function QuestionCard({
   question,
   label,
@@ -71,10 +149,6 @@ function QuestionCard({
   const [editing, setEditing] = useState(question.answer === null && !question.skipped);
   const [answer, setAnswer] = useState(question.answer ?? "");
   const followup = question.followup;
-  const [followupEditing, setFollowupEditing] = useState(
-    followup !== null && followup.answer === null && !followup.skipped,
-  );
-  const [followupAnswer, setFollowupAnswer] = useState(followup?.answer ?? "");
   const [busy, setBusy] = useState(false);
   const id = `answer-${question.id}`;
   async function submit(body: Reply) {
@@ -88,7 +162,7 @@ function QuestionCard({
   async function submitFollowup(body: Reply) {
     setBusy(true);
     try {
-      if (await saveFollowup(body)) setFollowupEditing(false);
+      return await saveFollowup(body);
     } finally {
       setBusy(false);
     }
@@ -149,64 +223,14 @@ function QuestionCard({
       )}
       {checking && <p className="help">답을 확인하고 있습니다.</p>}
       {followup && (
-        <fieldset className="followup" aria-label={`추가 확인: ${followup.question}`}>
-          <div className="question-meta">
-            <span className="help">한 가지만 더 여쭙니다</span>
-            {followup.answer === null && !followup.skipped && (
-              <span className="badge">추가 확인(선택)</span>
-            )}
-          </div>
-          <p className="question-text">{followup.question}</p>
-          {followupEditing && !readOnly ? (
-            <>
-              <label htmlFor={`followup-${question.id}`}>추가 확인 답</label>
-              <textarea
-                id={`followup-${question.id}`}
-                disabled={busy}
-                rows={3}
-                maxLength={2000}
-                value={followupAnswer}
-                onChange={(e) => setFollowupAnswer(e.target.value)}
-              />
-              <div className="actions">
-                <button
-                  type="button"
-                  disabled={busy || !followupAnswer.trim()}
-                  onClick={() => submitFollowup({ answer: followupAnswer.trim() })}
-                >
-                  추가 확인 저장
-                </button>
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={busy}
-                  onClick={() => submitFollowup({ skipped: true })}
-                >
-                  넘어가기
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              {followup.answer !== null ? (
-                <p className="answer">{followup.answer}</p>
-              ) : (
-                <p className="help">{followup.skipped ? "넘어감" : "답하지 않음"}</p>
-              )}
-              {!readOnly && (
-                <div className="actions">
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() => setFollowupEditing(true)}
-                  >
-                    {followup.answer !== null ? "추가 확인 수정" : "추가 확인에 답"}
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </fieldset>
+        <FollowupCard
+          key={JSON.stringify(followup)}
+          questionId={question.id}
+          followup={followup}
+          readOnly={readOnly}
+          busy={busy}
+          save={submitFollowup}
+        />
       )}
     </fieldset>
   );
@@ -676,7 +700,7 @@ export function FileVersions({
                   )}
                   {selected.questions.map((q) => (
                     <QuestionCard
-                      key={`${q.id}-${q.answer}-${q.skipped}-${JSON.stringify(q.followup)}`}
+                      key={`${q.id}-${q.answer}-${q.skipped}`}
                       question={q}
                       label={label(q)}
                       readOnly={reader}

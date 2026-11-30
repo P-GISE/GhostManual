@@ -10,16 +10,20 @@ import {
   getFileRevision,
 } from "../../src/lib/file-sources.ts";
 import { answerFollowup, judgeFollowup } from "../../src/lib/followup.ts";
+import { moveSource } from "../../src/lib/source-move.ts";
+import { createTeam, removeMember } from "../../src/lib/teams.ts";
 import { setupFileMail, signedInUser } from "./mail-helper.ts";
 
 const needed = { needed: true, question: "누구의 요청이었고, 언제 다시 바꿔야 하나요?" };
 let reply: unknown = needed;
 let delay = 0;
+let replyGate: Promise<void> | null = null;
 const bodies: string[] = [];
 const server = createServer(async (request, response) => {
   let body = "";
   for await (const chunk of request) body += chunk;
   bodies.push(body);
+  if (replyGate) await replyGate;
   setTimeout(() => {
     response.writeHead(200, { "content-type": "application/json" });
     response.end(
@@ -43,6 +47,7 @@ beforeAll(() => {
 beforeEach(async () => {
   bodies.length = 0;
   delay = 0;
+  replyGate = null;
   reply = needed;
   vi.stubEnv("AI_ENABLED", "true");
   vi.stubEnv("ANTHROPIC_API_KEY", "fixture-key");
@@ -62,7 +67,7 @@ afterAll(async () => pool.end());
 
 // 첫 버전에는 용도·출처 질문 두 개가 생긴다.
 async function answered(answer = "요청 받아서 수정함") {
-  const { ctx } = await signedInUser(mail);
+  const { ctx, token } = await signedInUser(mail);
   const source = await createFileSource(ctx, {
     title: "월간 정산",
     fileName: "정산_1029.xlsx",
@@ -71,7 +76,7 @@ async function answered(answer = "요청 받아서 수정함") {
   const [first, second] = source.questions;
   if (!first || !second) throw new Error("Missing rule questions");
   const saved = await answerQuestion(ctx, source.id, 1, first.id, { answer });
-  return { ctx, id: source.id, questionId: first.id, otherId: second.id, saved };
+  return { ctx, token, id: source.id, questionId: first.id, otherId: second.id, saved };
 }
 
 it("judges a thin answer once, without the file name, and keeps the follow-up answer", async () => {
@@ -203,4 +208,69 @@ it("hides another workspace's question", async () => {
     answerFollowup(stranger, id, 1, questionId, { skipped: true }),
   ).rejects.toMatchObject({ httpStatus: 404 });
   expect(bodies).toHaveLength(0);
+});
+
+it("does not save a judgement after the source moved and the actor lost target membership", async () => {
+  const { ctx, token, id, questionId } = await answered();
+  if (!ctx.userId) throw new Error("Missing synthetic account");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Missing fixture address");
+  setAITransportForTest({ baseURL: `http://127.0.0.1:${address.port}/v1`, timeout: 10000 });
+  const manager = await signedInUser(mail);
+  const team = await createTeam(manager.ctx, "합성 후속 판단 이동 팀");
+  await pool.query(
+    "INSERT INTO workspace_members(workspace_id,user_id,role) VALUES($1,$2,'member')",
+    [team.id, ctx.userId],
+  );
+  let releaseReply = () => {};
+  replyGate = new Promise<void>((resolve) => {
+    releaseReply = resolve;
+  });
+  // Attach rejection handling before revocation so an expected 404 is never unhandled.
+  const pending = judgeFollowup(ctx, id, 1, questionId).then(
+    (value) => ({ value, error: null }),
+    (error: unknown) => ({ value: null, error }),
+  );
+  try {
+    await expect.poll(() => bodies.length).toBe(1);
+    await moveSource(token, id, {
+      targetWorkspaceId: team.id,
+      acknowledgeAiHistoryDeletion: true,
+    });
+    await removeMember(manager.ctx, team.id, ctx.userId);
+    expect(
+      (await pool.query("SELECT workspace_id FROM sources WHERE id=$1", [id])).rows[0].workspace_id,
+    ).toBe(team.id);
+    expect(
+      (
+        await pool.query("SELECT 1 FROM workspace_members WHERE workspace_id=$1 AND user_id=$2", [
+          team.id,
+          ctx.userId,
+        ])
+      ).rowCount,
+    ).toBe(0);
+  } finally {
+    releaseReply();
+    await pending;
+  }
+  const result = await pending;
+  expect(result.error).toMatchObject({ httpStatus: 404 });
+  // The old personal session is still valid; its lock cannot authorize the moved question.
+  expect(
+    (await pool.query("SELECT 1 FROM sessions WHERE id=$1 AND expires_at>now()", [ctx.sessionId]))
+      .rowCount,
+  ).toBe(1);
+  expect(
+    (
+      await pool.query(
+        "SELECT workspace_id,answer,followup_checked_at,followup_question FROM revision_questions WHERE id=$1",
+        [questionId],
+      )
+    ).rows[0],
+  ).toEqual({
+    workspace_id: team.id,
+    answer: "요청 받아서 수정함",
+    followup_checked_at: null,
+    followup_question: null,
+  });
 });

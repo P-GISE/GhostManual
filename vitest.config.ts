@@ -29,7 +29,7 @@ export default defineConfig({
       {
         test: {
           name: "integration-013",
-          include: compatibilityFiles,
+          include: [...compatibilityFiles, "tests/integration/author-followup.test.ts"],
           globalSetup: ["./tests/setup-lead-compat.ts"],
           env: compatibility
             ? {

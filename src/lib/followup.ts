@@ -12,6 +12,7 @@ import {
 } from "./file-sources.ts";
 import { reserveFollowupAi } from "./operations.ts";
 import { assertSession } from "./session.ts";
+import { sourceInTransaction } from "./sources.ts";
 import type { SessionContext } from "./types.ts";
 
 const outputSchema = z.object({
@@ -86,10 +87,12 @@ async function decide(ctx: SessionContext, view: FileRevisionView, question: Que
     // 판단은 한 번만 남는다. AI를 기다리는 동안 답이 바뀌었거나 이미 판단됐으면 저장하지 않는다.
     await transaction(async (db) => {
       await assertSession(db, ctx, true);
+      await sourceInTransaction(db, ctx, view.id, view.revision);
       await db.query(
         `UPDATE revision_questions SET followup_checked_at=now(),followup_question=$1
-          WHERE id=$2 AND revision_id=$3 AND followup_checked_at IS NULL AND answer=$4 AND NOT skipped`,
-        [followup, question.id, view.revisionId, question.answer],
+          WHERE id=$2 AND revision_id=$3 AND workspace_id=$5
+            AND followup_checked_at IS NULL AND answer=$4 AND NOT skipped`,
+        [followup, question.id, view.revisionId, question.answer, ctx.workspaceId],
       );
     });
   } catch {
