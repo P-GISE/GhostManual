@@ -54,6 +54,7 @@ test("the tree view lists team, work and parts, previews the pick and remembers 
   await expect(page.getByRole("heading", { name: "트리에서 볼 업무" })).toBeVisible();
 });
 
+const soft = expect.configure({ soft: true, timeout: 1000 });
 const secondTeamId = "30000000-0000-4000-8000-000000000005";
 
 // Real Hub/HubTree rendering with bounded, deterministic overview pages; no session writes.
@@ -113,21 +114,17 @@ for (const personal of [false, true]) {
     await next.focus();
     await next.press("Enter");
     await expect(group.getByText("페이지 업무 11", { exact: true })).toBeVisible();
-    await expect.soft(summary, { timeout: 1000 }).toBeFocused();
-    await expect.soft(summary, { timeout: 1000 }).toHaveAttribute("aria-current", "true");
-    await expect
-      .soft(preview.getByRole("heading", { name: groupName, exact: true }), { timeout: 1000 })
-      .toBeVisible();
+    await soft(summary).toBeFocused();
+    await soft(summary).toHaveAttribute("aria-current", "true");
+    await soft(preview.getByRole("heading", { name: groupName, exact: true })).toBeVisible();
     await expect(group.getByText("페이지 업무 1", { exact: true })).toHaveCount(0);
 
     await group.getByText("페이지 업무 11", { exact: true }).click();
     await expect(preview.getByRole("heading", { name: "페이지 업무 11" })).toBeVisible();
     await group.getByRole("button", { name: "처음 업무", exact: true }).press("Enter");
     await expect(group.getByText("페이지 업무 1", { exact: true })).toBeVisible();
-    await expect.soft(summary, { timeout: 1000 }).toBeFocused();
-    await expect
-      .soft(preview.getByRole("heading", { name: groupName, exact: true }), { timeout: 1000 })
-      .toBeVisible();
+    await soft(summary).toBeFocused();
+    await soft(preview.getByRole("heading", { name: groupName, exact: true })).toBeVisible();
     await expect(group.getByRole("button", { name: "처음 업무", exact: true })).toBeDisabled();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
