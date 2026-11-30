@@ -129,7 +129,7 @@ export function TeamCreate({
         aria-describedby="team-name-help"
       />
       <p id="team-name-help" className="help">
-        업무는 팀 문서함에 올립니다. 혼자 쓰는 경우에도 팀을 하나 만들어 씁니다. 만든 사람이 팀
+        업무는 팀 문서함에 올립니다. 혼자 쓰는 경우에도 팀을 하나 만들어 씁니다. 만든 사람이
         관리자가 되고, 관리하는 팀은 5개까지 만들 수 있습니다.
       </p>
       {createdId && (
