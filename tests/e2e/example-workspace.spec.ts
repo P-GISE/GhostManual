@@ -58,3 +58,22 @@ test("example creation rejects a shared-cookie team change and retries into the 
     await secondTab.close();
   }
 });
+
+test("bodyless example requests keep the authenticated current team on the real HTTP route", async ({
+  page,
+}) => {
+  await signUpAndVerify(page, undefined, "기존 예제 요청 담당자", false);
+  await createTeam(page, "기존 요청 대상 팀");
+
+  const response = await page.request.post("/api/workspace/example", {
+    headers: { Origin: new URL(page.url()).origin },
+  });
+
+  expect(response.status()).toBe(201);
+  await openLibrary(page);
+  await expect(
+    page
+      .getByRole("region", { name: "기존 요청 대상 팀", exact: true })
+      .getByRole("link", { name: "신입 구성원 업무 계정 발급" }),
+  ).toBeVisible();
+});
