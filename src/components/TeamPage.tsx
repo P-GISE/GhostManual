@@ -386,7 +386,7 @@ export function TeamPage({ id }: { readonly id: string }) {
           </div>
           <div id={`panel-${active}`} role="tabpanel" aria-labelledby={`tab-${active}`}>
             {active === "forms" && (sessionAligned ? <TemplateList /> : waiting)}
-            {active === "progress" && <TeamProgress id={id} />}
+            {active === "progress" && <TeamProgress id={id} sessionAligned={sessionAligned} />}
             {active === "members" && (
               <>
                 {admin && invite}
