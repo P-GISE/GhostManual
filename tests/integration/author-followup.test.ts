@@ -137,8 +137,20 @@ it("sends other answered questions and leaves unanswered ones out", async () => 
 it.each([
   ["AI is off", () => vi.stubEnv("AI_ENABLED", "false"), 0],
   ["the daily limit is used up", () => vi.stubEnv("AI_DAILY_LIMIT", "0"), 0],
-  ["the provider is too slow", () => void (delay = 2000), 1],
-  ["the output asks without a question", () => void (reply = { needed: true, question: null }), 1],
+  [
+    "the provider is too slow",
+    () => {
+      delay = 2000;
+    },
+    1,
+  ],
+  [
+    "the output asks without a question",
+    () => {
+      reply = { needed: true, question: null };
+    },
+    1,
+  ],
 ])("stays unjudged and returns normally when %s", async (_label, arrange, calls) => {
   const { ctx, id, questionId } = await answered();
   arrange();
