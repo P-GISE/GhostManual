@@ -75,7 +75,8 @@ for (const role of ["member", "admin"] as const) {
         await noOverflow();
         await page.getByRole("button", { name: "팀 관리 보기" }).click();
       } else {
-        await expect(invite).toHaveCount(0);
+        if (role === "admin") await expect(invite).toBeVisible();
+        else await expect(invite).toHaveCount(0);
         await expect(notice).toHaveCount(0);
       }
 
