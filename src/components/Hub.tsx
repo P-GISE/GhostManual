@@ -6,6 +6,7 @@ import { z } from "zod";
 import { http, message, read } from "../lib/client";
 import { requestDiagnostic } from "../lib/request-diagnostic";
 import { taskState } from "../lib/task-state";
+import { HubTree } from "./HubTree";
 import { RequestDiagnostics, useRequestDiagnostics } from "./RequestDiagnostics";
 import { roleText, TeamCreate } from "./Teams";
 
@@ -77,6 +78,19 @@ export function Hub() {
   const [createPending, setCreatePending] = useState(false);
   const creatingBusy = useRef(false);
   const [filter, setFilter] = useState<"all" | "todo" | "published">("all");
+  // 고른 보기는 이 브라우저에 기억한다. 저장소를 못 쓰면 팀별 묶음으로 연다.
+  const [view, setView] = useState<"group" | "tree">("group");
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("hub-view") === "tree") setView("tree");
+    } catch {}
+  }, []);
+  const chooseView = (next: "group" | "tree") => {
+    setView(next);
+    try {
+      localStorage.setItem("hub-view", next);
+    } catch {}
+  };
   const [teamCursor, setTeamCursor] = useState<string | null>(null);
   const [back, setBack] = useState<(string | null)[]>([]);
   const [workCursors, setWorkCursors] = useState<Record<string, string | null>>({});
@@ -233,6 +247,34 @@ export function Hub() {
         setError(detail);
       });
   };
+  const pager = (group: Group) =>
+    (group.matchingCount > 10 || workCursors[group.id]) && (
+      <div className="actions">
+        <span className="help">
+          검색 결과 {group.matchingCount}개 · 현재 {group.works.length}개 표시
+        </span>
+        <button
+          type="button"
+          className="secondary"
+          disabled={busy || !workCursors[group.id]}
+          onClick={() => {
+            void loadWork(group.id, null);
+          }}
+        >
+          처음 업무
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          disabled={busy || !group.nextWorkCursor}
+          onClick={() => {
+            void loadWork(group.id, group.nextWorkCursor);
+          }}
+        >
+          다음 업무
+        </button>
+      </div>
+    );
   const rows = (group: Group, personal = false) => {
     const visible = group.works.map((work) => ({ work, state: taskState(work) }));
     return (
@@ -282,36 +324,18 @@ export function Hub() {
             );
           })}
         </ul>
-        {(group.matchingCount > 10 || workCursors[group.id]) && (
-          <div className="actions">
-            <span className="help">
-              검색 결과 {group.matchingCount}개 · 현재 {group.works.length}개 표시
-            </span>
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy || !workCursors[group.id]}
-              onClick={() => {
-                void loadWork(group.id, null);
-              }}
-            >
-              처음 업무
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy || !group.nextWorkCursor}
-              onClick={() => {
-                void loadWork(group.id, group.nextWorkCursor);
-              }}
-            >
-              다음 업무
-            </button>
-          </div>
-        )}
+        {pager(group)}
       </>
     );
   };
+  const roleOf = (team: Overview["teams"][number]) =>
+    team.leadReady
+      ? team.lead
+        ? "관리자"
+        : team.role === "admin"
+          ? "부관리자"
+          : "팀원"
+      : roleText[team.role];
   const chips = [
     { id: "all", label: "전체", count: overview?.counts.all ?? 0 },
     { id: "todo", label: "내가 할 일", count: overview?.counts.todo ?? 0 },
@@ -367,6 +391,18 @@ export function Hub() {
           ))}
         </fieldset>
       </div>
+      <fieldset className="task-chips hub-view" aria-label="보기 방식">
+        {(
+          [
+            ["group", "팀별 묶음"],
+            ["tree", "트리"],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={view === id} onClick={() => chooseView(id)}>
+            {label}
+          </button>
+        ))}
+      </fieldset>
       {loading && (
         <p className="loading" role="status">
           내 문서함을 불러오고 있습니다.
@@ -413,67 +449,92 @@ export function Hub() {
           {!overview.teams.length && !overview.personal && (
             <p className="muted">조건에 맞는 업무가 없습니다.</p>
           )}
-          {overview.teams.map((team) => {
-            const role = team.leadReady
-              ? team.lead
-                ? "관리자"
-                : team.role === "admin"
-                  ? "부관리자"
-                  : "팀원"
-              : roleText[team.role];
-            return (
-              <section key={team.id} className="hub-team" aria-labelledby={`team-${team.id}`}>
-                <div className="hub-team-head">
-                  <h2 id={`team-${team.id}`} tabIndex={-1}>
-                    <Link
-                      href={`/teams/${team.id}`}
-                      aria-disabled={busy}
-                      onClick={enter(team.id, `/teams/${team.id}`)}
-                    >
-                      {team.name}
-                    </Link>
-                  </h2>
-                  <span className="badge">{role}</span>
-                  <span className="help">
-                    팀원 {team.memberCount}명 · 업무 {team.workCount}개
-                  </span>
-                  <span className="actions">
-                    <Link
-                      className="button"
-                      href="/sources/new"
-                      aria-label={`${team.name}에 새 업무 등록`}
-                      aria-disabled={busy}
-                      onClick={enter(team.id, "/sources/new")}
-                    >
-                      새 업무 등록
-                    </Link>
-                    {team.role === "admin" && (
+          {view === "tree" && (
+            <HubTree
+              groups={[
+                ...overview.teams.map((team) => ({
+                  ...team,
+                  role: roleOf(team),
+                  admin: team.role === "admin",
+                })),
+                ...(overview.personal
+                  ? [
+                      {
+                        ...overview.personal,
+                        name: null,
+                        role: null,
+                        admin: false,
+                        memberCount: null,
+                      },
+                    ]
+                  : []),
+              ]}
+              busy={busy}
+              enter={enter}
+              pager={(id) => {
+                const group =
+                  overview.teams.find((team) => team.id === id) ??
+                  (overview.personal?.id === id ? overview.personal : null);
+                return group ? pager(group) : null;
+              }}
+            />
+          )}
+          {view === "group" &&
+            overview.teams.map((team) => {
+              const role = roleOf(team);
+              return (
+                <section key={team.id} className="hub-team" aria-labelledby={`team-${team.id}`}>
+                  <div className="hub-team-head">
+                    <h2 id={`team-${team.id}`} tabIndex={-1}>
+                      <Link
+                        href={`/teams/${team.id}`}
+                        aria-disabled={busy}
+                        onClick={enter(team.id, `/teams/${team.id}`)}
+                      >
+                        {team.name}
+                      </Link>
+                    </h2>
+                    <span className="badge">{role}</span>
+                    <span className="help">
+                      팀원 {team.memberCount}명 · 업무 {team.workCount}개
+                    </span>
+                    <span className="actions">
+                      <Link
+                        className="button"
+                        href="/sources/new"
+                        aria-label={`${team.name}에 새 업무 등록`}
+                        aria-disabled={busy}
+                        onClick={enter(team.id, "/sources/new")}
+                      >
+                        새 업무 등록
+                      </Link>
+                      {team.role === "admin" && (
+                        <Link
+                          className="button secondary"
+                          href={`/teams/${team.id}?tab=members`}
+                          aria-label={`${team.name} 팀원 초대`}
+                          aria-disabled={busy}
+                          onClick={enter(team.id, `/teams/${team.id}?tab=members`)}
+                        >
+                          팀원 초대
+                        </Link>
+                      )}
                       <Link
                         className="button secondary"
-                        href={`/teams/${team.id}?tab=members`}
-                        aria-label={`${team.name} 팀원 초대`}
+                        href={`/teams/${team.id}`}
+                        aria-label={`${team.name} 팀 화면 열기`}
                         aria-disabled={busy}
-                        onClick={enter(team.id, `/teams/${team.id}?tab=members`)}
+                        onClick={enter(team.id, `/teams/${team.id}`)}
                       >
-                        팀원 초대
+                        팀 화면 열기
                       </Link>
-                    )}
-                    <Link
-                      className="button secondary"
-                      href={`/teams/${team.id}`}
-                      aria-label={`${team.name} 팀 화면 열기`}
-                      aria-disabled={busy}
-                      onClick={enter(team.id, `/teams/${team.id}`)}
-                    >
-                      팀 화면 열기
-                    </Link>
-                  </span>
-                </div>
-                {rows(team)}
-              </section>
-            );
-          })}
-          {overview.personal && (
+                    </span>
+                  </div>
+                  {rows(team)}
+                </section>
+              );
+            })}
+          {view === "group" && overview.personal && (
             <section className="hub-team" aria-labelledby="personal-works">
               <div className="hub-team-head">
                 <h2 id="personal-works" tabIndex={-1}>
