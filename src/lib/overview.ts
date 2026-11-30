@@ -60,6 +60,14 @@ const todoSql = `(NOT ${publishedSql} OR EXISTS(SELECT ${questionsSql}))`;
 const matchingSql = `(strpos(lower(normalize(r.title||' '||COALESCE(m.draft->>'title',''),NFKC)),$2)>0
   AND ($3='all' OR ($3='published' AND ${publishedSql}) OR ($3='todo' AND ${todoSql})))`;
 
+const workProjectionSql = `SELECT s.workspace_id AS "workspaceId",s.id,r.title,m.draft->>'title' AS "manualTitle",s.kind,
+          s.file_type AS "fileType",m.provenance,s.revision,r.created_at AS "revisionAt",
+          (SELECT f.uploaded_by_name FROM source_revisions f WHERE f.source_id=s.id AND f.revision=1) AS "createdByName",
+          (SELECT count(*)::int ${questionsSql}) AS "openQuestions",
+          m.id AS "manualId",m.published_version AS "publishedVersion",COALESCE(m.needs_review,false) AS "needsReview",
+          COALESCE(m.draft<>v.content,false) AS "unpublishedChanges",
+          to_char(s.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "cursorTime"`;
+
 type Space = {
   id: string;
   name: string | null;
@@ -142,14 +150,20 @@ export async function getOverview(ctx: SessionContext, params = new URLSearchPar
       [ids, query, options.filter],
     );
     const works = await db.query<RawWork>(
-      `SELECT page.* FROM unnest($1::uuid[]) wanted(id) CROSS JOIN LATERAL (
-        SELECT s.workspace_id AS "workspaceId",s.id,r.title,m.draft->>'title' AS "manualTitle",s.kind,
-          s.file_type AS "fileType",m.provenance,s.revision,r.created_at AS "revisionAt",
-          (SELECT f.uploaded_by_name FROM source_revisions f WHERE f.source_id=s.id AND f.revision=1) AS "createdByName",
-          (SELECT count(*)::int ${questionsSql}) AS "openQuestions",
-          m.id AS "manualId",m.published_version AS "publishedVersion",COALESCE(m.needs_review,false) AS "needsReview",
-          COALESCE(m.draft<>v.content,false) AS "unpublishedChanges",
-          to_char(s.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "cursorTime"
+      // Keep small lookups on the prior plan; paired profiles cover four versus six workspaces.
+      ids.length > 5
+        ? `WITH ranked AS (
+        SELECT s.id,row_number() OVER (
+          PARTITION BY s.workspace_id ORDER BY s.created_at DESC,s.id DESC
+        ) AS position
+        ${fromSql} WHERE s.workspace_id=ANY($1::uuid[]) AND ${matchingSql}
+          AND ($4::timestamptz IS NULL OR (s.created_at,s.id)<($4::timestamptz,$5::uuid))
+      )
+      ${workProjectionSql}
+      ${fromSql} JOIN ranked page ON page.id=s.id AND page.position<=${WORK_PAGE + 1}
+      ORDER BY s.workspace_id,"cursorTime" DESC,s.id DESC`
+        : `SELECT page.* FROM unnest($1::uuid[]) wanted(id) CROSS JOIN LATERAL (
+        ${workProjectionSql}
         ${fromSql} WHERE s.workspace_id=wanted.id AND ${matchingSql}
           AND ($4::timestamptz IS NULL OR (s.created_at,s.id)<($4::timestamptz,$5::uuid))
         ORDER BY s.created_at DESC,s.id DESC LIMIT ${WORK_PAGE + 1}
