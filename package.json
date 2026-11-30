@@ -23,7 +23,7 @@
     "node": ">=26.13.1 <27"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.11.0",
+    "@anthropic-ai/sdk": "1.14.0",
     "fast-xml-parser": "5.12.1",
     "ky": "2.2.0",
     "next": "16.4.6",
@@ -34,16 +34,16 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.9",
     "@playwright/test": "1.65.1",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "@types/nodemailer": "8.0.2",
     "@types/pg": "8.23.1",
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "fflate": "0.8.3",
     "typescript": "7.0.2",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   },
   "overrides": {
     "picomatch": "npm:@ryotsu/picomatch@4.0.7-a"
