@@ -850,6 +850,31 @@ select {
 }
 .hub-team-head h2 {
   margin: 0;
+  font-size: 1.0625rem;
+}
+.hub-team-head h2 a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.hub-team-head h2 a:hover {
+  text-decoration: underline;
+}
+/* 내 문서함의 업무 줄: 첫 화면의 예시 그림과 같은 낮은 줄. */
+.hub-row {
+  gap: 6px 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+.hub-row .task-link::after {
+  border-radius: var(--radius);
+}
+.hub-row .task-main {
+  flex: 1 1 120px;
+}
+.hub-row h3 {
+  margin: 0;
+  font-size: 1rem;
 }
 .hub-team-head .actions {
   margin: 0 0 0 auto;
