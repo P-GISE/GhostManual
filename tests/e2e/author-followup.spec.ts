@@ -86,3 +86,71 @@ test("nothing extra appears when the answer cannot be judged", async ({ page }) 
   await expect(card.getByText("한 가지만 더 여쭙니다")).toHaveCount(0);
   await expect(card.getByRole("button", { name: "고치기" })).toBeVisible();
 });
+
+test("a delayed follow-up preserves an unsaved original answer and its focus", async ({ page }) => {
+  await signUpAndVerify(page);
+  await page.goto("/sources/new");
+  await page.getByLabel("자료 제목").fill("후속 판단 중 답변 수정");
+  await page
+    .getByLabel(/엑셀·TXT·Markdown 파일/)
+    .setInputFiles("tests/fixtures/xlsx/정산_1029.xlsx");
+  await page.getByRole("button", { name: "원본 등록" }).click();
+  const card = page.getByRole("group", { name: "이 파일은 어떤 업무를 위한 것인가요?" });
+  const question = "누구의 요청이었고, 언제 다시 해야 하나요?";
+  const judgeStarted = Promise.withResolvers<void>();
+  const judge = Promise.withResolvers<void>();
+  let saved: Record<string, unknown> = {};
+  await page.route(/\/questions\/[^/]+$/, async (route) => {
+    const response = await route.fetch();
+    saved = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: saved });
+  });
+  await page.route("**/questions/*/followup", async (route) => {
+    if (route.request().method() === "POST") {
+      judgeStarted.resolve();
+      await judge.promise;
+      saved = {
+        ...saved,
+        followupChecked: true,
+        followup: { question, answer: null, skipped: false },
+      };
+    } else {
+      const body = route.request().postDataJSON() as { answer?: string };
+      saved = {
+        ...saved,
+        followup: { question, answer: body.answer ?? null, skipped: !body.answer },
+      };
+    }
+    await route.fulfill({ json: saved });
+  });
+
+  await card.getByLabel("답변", { exact: true }).fill("요청 받아서 수정함");
+  await card.getByRole("button", { name: "답변 저장" }).click();
+  await judgeStarted.promise;
+  await expect(card.getByText("답을 확인하고 있습니다.")).toBeVisible();
+  await card.getByRole("button", { name: "고치기", exact: true }).click();
+  const draft = card.getByLabel("답변", { exact: true });
+  const unsaved = "재무팀장 요청으로 매월 거래 내역을 확인합니다. 아직 저장하지 않은 설명입니다.";
+  await draft.fill(unsaved);
+  await expect(draft).toBeFocused();
+  judge.resolve();
+
+  const followup = card.getByRole("group", { name: `추가 확인: ${question}` });
+  await expect(followup.getByLabel("추가 확인 답")).toBeVisible();
+  await expect(card.getByText("답을 확인하고 있습니다.")).toHaveCount(0);
+  await expect(draft).toHaveValue(unsaved);
+  await expect(draft).toBeFocused();
+
+  await followup.getByLabel("추가 확인 답").fill("재무팀장 요청이고 매월 5일에 다시 합니다.");
+  await followup.getByRole("button", { name: "추가 확인 저장" }).click();
+  await expect(followup.getByText("재무팀장 요청이고 매월 5일에 다시 합니다.")).toBeVisible();
+  await expect(draft).toHaveValue(unsaved);
+  await followup.getByRole("button", { name: "추가 확인 수정" }).click();
+  await followup.getByRole("button", { name: "넘어가기" }).click();
+  await expect(followup.getByText("넘어감")).toBeVisible();
+  await expect(draft).toHaveValue(unsaved);
+
+  await card.getByRole("button", { name: "답변 저장", exact: true }).click();
+  await expect(card.getByText(unsaved, { exact: true })).toBeVisible();
+  await expect(card.getByRole("button", { name: "고치기", exact: true })).toBeVisible();
+});
