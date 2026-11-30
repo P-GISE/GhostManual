@@ -239,15 +239,14 @@ it("does not save a judgement after the source moved and the actor lost target m
     });
     await removeMember(manager.ctx, team.id, ctx.userId);
     expect(
-      (await pool.query("SELECT workspace_id FROM sources WHERE id=$1", [id])).rows[0]
-        .workspace_id,
+      (await pool.query("SELECT workspace_id FROM sources WHERE id=$1", [id])).rows[0].workspace_id,
     ).toBe(team.id);
     expect(
       (
-        await pool.query(
-          "SELECT 1 FROM workspace_members WHERE workspace_id=$1 AND user_id=$2",
-          [team.id, ctx.userId],
-        )
+        await pool.query("SELECT 1 FROM workspace_members WHERE workspace_id=$1 AND user_id=$2", [
+          team.id,
+          ctx.userId,
+        ])
       ).rowCount,
     ).toBe(0);
   } finally {
@@ -275,5 +274,3 @@ it("does not save a judgement after the source moved and the actor lost target m
     followup_question: null,
   });
 });
-
-
