@@ -23,7 +23,12 @@ import {
 } from "./xlsx/index.ts";
 
 export const MAX_FILE_BYTES = 5242880;
-const QuestionRow = z.object({
+// 후속 질문은 원래 질문의 행에 붙는다. followupChecked는 AI가 판단을 마쳤는지다.
+export const questionColumns = `id,kind,question,answer,skipped,source,group_positions AS "groupPositions",
+  CASE WHEN followup_question IS NULL THEN NULL ELSE json_build_object('question',followup_question,
+    'answer',followup_answer,'skipped',followup_skipped) END AS followup,
+  followup_checked_at IS NOT NULL AS "followupChecked"`;
+export const QuestionRow = z.object({
   id: z.uuid(),
   kind: z.enum(["purpose", "origin", "change", "other"]),
   question: z.string(),
@@ -31,6 +36,8 @@ const QuestionRow = z.object({
   skipped: z.boolean(),
   source: z.enum(["rule", "ai"]),
   groupPositions: z.array(z.number().int()),
+  followup: FollowupHistorySchema.nullable(),
+  followupChecked: z.boolean(),
 });
 const ChangeRow = z.object({
   position: z.number().int(),
@@ -208,7 +215,7 @@ export async function fileRevisionInTransaction(
     .parse(
       (
         await db.query(
-          'SELECT id,kind,question,answer,skipped,source,group_positions AS "groupPositions" FROM revision_questions WHERE revision_id=$1 ORDER BY position',
+          `SELECT ${questionColumns} FROM revision_questions WHERE revision_id=$1 ORDER BY position`,
           [base.revisionId],
         )
       ).rows,
@@ -225,7 +232,9 @@ export async function fileRevisionInTransaction(
       const identity = questions[index];
       if (!identity || identity.question !== snapshot.question)
         throw new AppError("not_found", 404, "게시된 질문을 찾을 수 없습니다.");
-      return { ...identity, ...snapshot };
+      // 게시한 뒤에 생긴 후속 질문이 이전 게시본으로 새지 않게, 게시 스냅샷의 것만 보인다.
+      const followup = snapshot.followup ?? null;
+      return { ...identity, ...snapshot, followup, followupChecked: followup !== null };
     });
   }
   // A later revision with questions but no changes could not be compared (one side was over the limit).
@@ -582,7 +591,7 @@ export async function fileContent(ctx: SessionContext, id: string, revision: num
     return { fileName: view.file.name, bytes: new Uint8Array(content), fileType: view.fileType };
   });
 }
-const AnswerSchema = z.union([
+export const AnswerSchema = z.union([
   z.strictObject({ answer: z.string().trim().min(1).max(2000) }),
   z.strictObject({ skipped: z.literal(true) }),
 ]);
@@ -602,7 +611,7 @@ export async function answerQuestion(
     const answer = "answer" in parsed.data ? parsed.data.answer : null;
     const updated = await db.query(
       `UPDATE revision_questions SET answer=$1,skipped=$2,answered_at=now() WHERE id=$3 AND revision_id=$4
-        RETURNING id,kind,question,answer,skipped,source,group_positions AS "groupPositions"`,
+        RETURNING ${questionColumns}`,
       [answer, answer === null, questionId, view.revisionId],
     );
     if (!updated.rows[0]) throw new AppError("not_found", 404, "질문을 찾을 수 없습니다.");
@@ -671,10 +680,11 @@ export async function fileHistory(
       compareStatus: view.compareStatus,
       aiSummary: view.aiSummary,
       changes: view.changes.map(({ kind, sheet, range }) => ({ kind, sheet, range })),
-      questions: view.questions.map(({ question, answer, skipped }) => ({
+      questions: view.questions.map(({ question, answer, skipped, followup }) => ({
         question,
         answer,
         skipped,
+        ...(followup ? { followup } : {}),
       })),
     });
   }
@@ -755,7 +765,14 @@ export async function draftFromFile(
         revision: r.revision,
         aiSummary: r.aiSummary,
         changes: r.changes,
-        questions: r.questions.map((q) => ({ question: q.question, answer: q.answer })),
+        questions: r.questions.map((q) => ({
+          question: q.question,
+          answer: q.answer,
+          // 답한 후속 질문만 초안의 재료로 쓴다.
+          ...(q.followup?.answer
+            ? { followup: { question: q.followup.question, answer: q.followup.answer } }
+            : {}),
+        })),
       })),
     };
   });
