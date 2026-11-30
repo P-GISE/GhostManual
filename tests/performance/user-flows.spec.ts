@@ -44,10 +44,10 @@ test("isolated native upload and read baseline", async ({ page }) => {
         sizes[format].push(payload.length);
         await measure(page, "registration-form", format, sample, async () => {
           await page.goto("/sources/new");
-          await expect(page.getByLabel("자료 제목")).toBeVisible();
+          await expect(page.getByLabel("업무 제목")).toBeVisible();
         });
         const title = "합성 " + format + " " + sample;
-        await page.getByLabel("자료 제목").fill(title);
+        await page.getByLabel("업무 제목").fill(title);
         await page.locator("#source-file").setInputFiles({
           name: "case" + sample + "." + format,
           mimeType: "application/octet-stream",
@@ -60,7 +60,7 @@ test("isolated native upload and read baseline", async ({ page }) => {
               value.request().method() === "POST" &&
               new URL(value.url()).pathname === "/api/sources",
           );
-          await page.getByRole("button", { name: "원본 등록", exact: true }).click();
+          await page.getByRole("button", { name: "업무 등록", exact: true }).click();
           const received = await response;
           expect(received.status()).toBe(202);
           sourceId = (await received.json()).id as string;
@@ -118,7 +118,7 @@ test("isolated native upload and read baseline", async ({ page }) => {
     );
     await page.goto("/sources/new");
     await expect(page.getByRole("alert").first()).toBeVisible();
-    await expect(page.getByLabel("자료 제목")).toHaveCount(0);
+    await expect(page.getByLabel("업무 제목")).toHaveCount(0);
     checks["unavailableWorkspaceBlocksInput"] = 1;
     await page.unrouteAll();
     expect(

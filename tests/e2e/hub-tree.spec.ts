@@ -7,11 +7,11 @@ test("the tree view lists team, work and parts, previews the pick and remembers 
   await signUpAndVerify(page, undefined, "트리 담당자", false);
   await createTeam(page, "트리 팀");
   await page.goto("/sources/new");
-  await page.getByLabel("자료 제목").fill("트리에서 볼 업무");
+  await page.getByLabel("업무 제목").fill("트리에서 볼 업무");
   await page
     .getByLabel("업무 내용", { exact: true })
     .fill("승인을 확인한 뒤 계정을 발급하고 결과를 기록합니다. ".repeat(10));
-  await page.getByRole("button", { name: "원본 등록", exact: true }).click();
+  await page.getByRole("button", { name: "업무 등록", exact: true }).click();
   await expect(page.getByRole("heading", { name: "트리에서 볼 업무" })).toBeVisible();
   const sourceUrl = page.url();
 

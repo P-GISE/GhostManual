@@ -56,19 +56,17 @@ test("a team admin invites a member, both work in the team library, and a remove
   await expect(memberPage.getByText("정산팀 문서함을 만들었습니다.", { exact: true })).toHaveCount(
     0,
   );
-  await expect(memberPage.getByRole("tab", { name: "업무", exact: true })).toHaveAttribute(
+  await expect(memberPage.getByRole("tab", { name: "팀원·초대", exact: true })).toHaveAttribute(
     "aria-selected",
     "true",
   );
-  await expect(
-    memberPage.getByRole("tabpanel").getByRole("heading", { name: "업무", exact: true }),
-  ).toBeVisible();
+  await expect(memberPage.getByRole("link", { name: "새 업무 등록", exact: true })).toBeVisible();
   await memberPage.goto("/sources/new");
-  await memberPage.getByLabel("자료 제목").fill("신입이 올린 업무");
+  await memberPage.getByLabel("업무 제목").fill("신입이 올린 업무");
   await memberPage
     .getByLabel("업무 내용", { exact: true })
     .fill("승인을 확인하고 업무 계정을 발급합니다. ".repeat(10));
-  await memberPage.getByRole("button", { name: "원본 등록", exact: true }).click();
+  await memberPage.getByRole("button", { name: "업무 등록", exact: true }).click();
   await expect(memberPage.getByRole("heading", { name: "신입이 올린 업무" })).toBeVisible();
 
   // 팀장의 내 문서함에 신입이 올린 업무가 올린 사람과 함께 보인다.
@@ -80,9 +78,12 @@ test("a team admin invites a member, both work in the team library, and a remove
 
   // 신입을 내보내도 신입이 올린 업무는 팀에 남는다.
   await team.getByRole("link", { name: "정산팀", exact: true }).click();
-  // 팀 화면은 업무 탭으로 열리고, 초대와 팀원은 "팀원·초대" 탭에 있다.
-  await expect(page.getByRole("tab", { name: "업무" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tabpanel").getByText("신입이 올린 업무").first()).toBeVisible();
+  // 팀 이름을 누르면 팀 관리가 "팀원·초대" 탭으로 열린다. 업무 목록은 내 문서함에만 있다.
+  await expect(page.getByRole("tab", { name: "팀원·초대" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByRole("tab", { name: "업무", exact: true })).toHaveCount(0);
   await page.getByRole("tab", { name: "팀원·초대" }).click();
   await expect(page).toHaveURL(/\?tab=members$/);
   await expect(page.getByLabel("초대할 사람의 이메일")).toBeVisible();
@@ -192,9 +193,7 @@ test("direct team entry rotates the personal session and selects exactly that te
 
   await page.goto(`/teams/${team.id}`);
   await expect(page.getByRole("heading", { name: "직접 방문 팀", level: 1 })).toBeVisible();
-  await expect(
-    page.getByRole("tabpanel").getByRole("heading", { name: "업무", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "새 업무 등록", exact: true })).toBeVisible();
   const currentCookie = (await page.context().cookies()).find(
     (cookie) => cookie.name === "gm_owner",
   );
@@ -246,12 +245,6 @@ test("direct team entry denied by the switch API never renders the personal work
   );
   await expect(page.getByRole("tabpanel").getByRole("heading")).toHaveCount(0);
   await expect(page.getByLabel("양식 파일")).toHaveCount(0);
-  await page.getByRole("tab", { name: "업무", exact: true }).click();
-  await expect(page.getByRole("tab", { name: "업무", exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await expect(page.getByRole("tabpanel").getByRole("heading")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "새 업무 등록" })).toHaveCount(0);
   await expect(page.getByRole("main").getByRole("alert")).toHaveText("팀 접근 권한이 없습니다.");
   expect(listRequests).toEqual([]);

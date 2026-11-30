@@ -45,8 +45,8 @@ it("offers every approved versioned document format while keeping existing text 
 });
 
 it.each([
-  ["sample.xlsx", "엑셀은 등록한 뒤 원본 화면의 질문에 답하며 설명을 남깁니다."],
-  ["sample.docx", "업무 파일은 처리 후 원본 화면의 질문에 답하며 설명을 남깁니다."],
+  ["sample.xlsx", "엑셀은 등록한 뒤 업무 화면의 질문에 답하며 설명을 남깁니다."],
+  ["sample.docx", "업무 파일은 처리 후 업무 화면의 질문에 답하며 설명을 남깁니다."],
   ["sample.txt", "파일 안의 글이 업무 내용으로 등록됩니다."],
 ])("shows format-specific guidance for %s", (name, guidance) => {
   form.file = new File(["synthetic"], name);

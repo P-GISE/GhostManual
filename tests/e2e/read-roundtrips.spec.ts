@@ -11,7 +11,7 @@ test("registration shares current-workspace metadata once per route", async ({ p
     if (new URL(request.url()).pathname === "/api/workspaces") requests++;
   });
   await page.goto("/sources/new");
-  await expect(page.getByLabel("자료 제목", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("업무 제목", { exact: true })).toBeVisible();
   await expect(page.locator(".crumb")).toBeVisible();
   expect(requests).toBe(1);
 });
@@ -92,7 +92,7 @@ test("leaving and returning ignores the old route's delayed workspace response",
     await expect(page).toHaveURL(/\/help$/);
     release();
     await page.goBack();
-    await expect(page.getByLabel("자료 제목", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("업무 제목", { exact: true })).toBeVisible();
     await expect(page.locator(".crumb")).toContainText("FRESH_ROUTE_METADATA");
     await expect(page.locator(".crumb")).not.toContainText("OLD_ROUTE_METADATA");
     await expect(page.locator("html")).toHaveAttribute("data-roundtrip-document", "same");

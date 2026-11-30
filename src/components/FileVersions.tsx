@@ -523,7 +523,7 @@ export function FileVersions({
             <p id="revision-help" className="help">
               .{uploadingType}, 5 MB까지. 직전 버전과 비교해 바뀐 부분을 질문합니다.
               {uploadingType === "xlsx"
-                ? " AI가 켜져 있으면 자료 제목·시트 이름·수식·변경 위치와 개수가 AI(Anthropic Claude)로 전송됩니다. 첫 행을 포함한 셀 값과 원본 파일은 보내지 않습니다."
+                ? " AI가 켜져 있으면 업무 제목·시트 이름·수식·변경 위치와 개수가 AI(Anthropic Claude)로 전송됩니다. 첫 행을 포함한 셀 값과 원본 파일은 보내지 않습니다."
                 : " 원본·추출 본문·표 값·OCR 결과는 자동으로 AI에 보내지 않습니다. 글꼴·배치·이미지는 비교하지 않습니다."}
               제목·설명·답변에 개인정보나 기밀이 없는지 확인하세요.
             </p>
@@ -551,7 +551,7 @@ export function FileVersions({
       {!reader && list.length === 1 && !uploading && (
         <p className="notice">
           다음에 이 파일 작업을 마치면 <strong>여기서 "새 버전 올리기"</strong>를 누르세요. 이전
-          버전과 비교해 바뀐 부분을 물어봅니다. 자료 등록으로 다시 올리면 별개의 자료가 됩니다.
+          버전과 비교해 바뀐 부분을 물어봅니다. 새 업무 등록으로 다시 올리면 별개의 업무가 됩니다.
         </p>
       )}
       <div className="version-layout">

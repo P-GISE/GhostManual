@@ -15,7 +15,7 @@ test("direct writing opens an existing draft after source changes", async ({ pag
   const input = page.getByLabel("원본 내용", { exact: true });
   await input.fill((await input.inputValue()) + " 변경된 원본도 담당자가 확인합니다.");
   await page.getByRole("button", { name: "새 원본 버전 저장", exact: true }).click();
-  await expect(page.getByText("원본 자료 · 버전 2", { exact: true })).toBeVisible();
+  await expect(page.getByText("글로 쓴 업무 · 버전 2", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "직접 작성하기", exact: true }).click();
   await expect(page).toHaveURL(`${manualUrl}/edit`);
   await expect(page.getByLabel("업무 목적", { exact: true })).not.toHaveValue("");
@@ -25,12 +25,12 @@ test("direct writing opens an existing draft after source changes", async ({ pag
 test("confirmed source deletion preserves another source", async ({ page }) => {
   await signUpAndVerify(page);
   await loadExample(page);
-  await page.getByRole("link", { name: "새 업무 등록", exact: true }).click();
-  await page.getByLabel("자료 제목").fill("삭제할 자료");
+  await page.getByRole("link", { name: "새 업무 등록" }).click();
+  await page.getByLabel("업무 제목").fill("삭제할 자료");
   await page
     .getByLabel("업무 내용", { exact: true })
     .fill("삭제용 합성 자료입니다. 원본 내용을 확인하고 업무를 완료합니다. ".repeat(5));
-  await page.getByRole("button", { name: "원본 등록", exact: true }).click();
+  await page.getByRole("button", { name: "업무 등록", exact: true }).click();
   await expect(page.getByRole("heading", { name: "삭제할 자료", level: 1 })).toBeVisible();
   const sourceUrl = page.url();
   const remove = page.getByRole("button", { name: "이 원본 삭제", exact: true });

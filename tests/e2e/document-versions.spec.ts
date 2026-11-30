@@ -20,7 +20,7 @@ for (const format of variants)
   test(`owner registers, processes and versions ${format}`, async ({ page }, testInfo) => {
     await signUpAndVerify(page);
     await page.goto("/sources/new");
-    await page.getByLabel("자료 제목").fill(`합성 문서 ${format}`);
+    await page.getByLabel("업무 제목").fill(`합성 문서 ${format}`);
     await page.locator("#source-file").setInputFiles({
       name: `업무.${format}`,
       mimeType: "application/octet-stream",
@@ -30,7 +30,7 @@ for (const format of variants)
       (response) =>
         response.request().method() === "POST" && /\/api\/sources$/.test(response.url()),
     );
-    await page.getByRole("button", { name: "원본 등록", exact: true }).click();
+    await page.getByRole("button", { name: "업무 등록", exact: true }).click();
     expect((await registered).status()).toBe(202);
     await expect(
       page.getByRole("heading", { name: `합성 문서 ${format}`, exact: true }),
@@ -77,7 +77,7 @@ test("published document Reader cannot request owner-only previous content", asy
 }) => {
   await signUpAndVerify(page);
   await page.goto("/sources/new");
-  await page.getByLabel("자료 제목").fill("게시 문서 권한 검증");
+  await page.getByLabel("업무 제목").fill("게시 문서 권한 검증");
   await page.locator("#source-file").setInputFiles({
     name: "권한.docx",
     mimeType: "application/octet-stream",
@@ -86,7 +86,7 @@ test("published document Reader cannot request owner-only previous content", asy
   const registered = page.waitForResponse(
     (response) => response.request().method() === "POST" && /\/api\/sources$/.test(response.url()),
   );
-  await page.getByRole("button", { name: "원본 등록", exact: true }).click();
+  await page.getByRole("button", { name: "업무 등록", exact: true }).click();
   expect((await registered).status()).toBe(202);
   await expect(page).toHaveURL(/\/sources\/[0-9a-f-]{36}$/);
   const sourceId = page.url().split("/").pop();

@@ -110,6 +110,9 @@ export function ManualDetail({
       </p>
     );
   const published = manual.published;
+  // 작성자에게도 게시 여부를 보인다. 게시 뒤 초안을 고쳤으면 미게시 변경이다.
+  const sameAsPublished =
+    !!published && JSON.stringify(published.content) === JSON.stringify(content);
   const sourceBlocked =
     !reader &&
     (!source || (!!source.extraction && !["ready", "limited"].includes(source.extraction.status)));
@@ -145,7 +148,11 @@ export function ManualDetail({
               ? "재검토 필요"
               : reader && manual.publishedVersion
                 ? `검수 완료 · 버전 ${manual.publishedVersion}`
-                : "초안 · 검수 전"}
+                : manual.publishedVersion
+                  ? sameAsPublished
+                    ? `게시됨 · 버전 ${manual.publishedVersion}`
+                    : `미게시 변경 · 게시 버전 ${manual.publishedVersion}`
+                  : "초안 · 검수 전"}
           </span>
           <span className="help">
             {manual.provenance === "example"
@@ -189,7 +196,8 @@ export function ManualDetail({
               <section className="panel">
                 <h2>수정과 검수</h2>
                 <p className="help">
-                  초안 revision {manual.draftRevision}. 초안을 확인한 뒤 검수 버전을 게시하세요.
+                  초안을 {manual.draftRevision}번 저장했습니다. 초안을 확인한 뒤 검수 버전을
+                  게시하세요.
                 </p>
                 <Link href={`/manuals/${id}/edit`}>초안 수정</Link>
                 <label className="check">

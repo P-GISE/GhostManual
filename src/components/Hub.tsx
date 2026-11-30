@@ -225,6 +225,24 @@ export function Hub() {
       }
     }
   };
+  // 예제는 지금 세션의 문서함에 들어가므로, 그 팀으로 맞춘 뒤 불러오고 목록을 다시 읽는다.
+  const loadExample = async (workspaceId: string) => {
+    if (navigating.current || creatingBusy.current || paging.current) return;
+    navigating.current = true;
+    setSwitching(true);
+    setError("");
+    try {
+      await http.post("/api/session/workspace", { json: { workspaceId } });
+      await http.post("/api/workspace/example");
+      if (mounted.current) setReload((value) => value + 1);
+    } catch (e) {
+      const detail = await message(e);
+      if (mounted.current) setError(detail);
+    } finally {
+      navigating.current = false;
+      if (mounted.current) setSwitching(false);
+    }
+  };
   const busy = switching || createPending || loading || pendingGroup !== null;
   // 다른 탭이 쿠키를 바꿀 수 있으므로 캐시된 current 대신 선택한 문서함을 맞춘다.
   const enter = (workspaceId: string | null, href: string) => (event: React.MouseEvent) => {
@@ -283,6 +301,19 @@ export function Hub() {
           <p className="muted">
             {group.workCount ? "조건에 맞는 업무가 없습니다." : "아직 올린 업무가 없습니다."}
           </p>
+        )}
+        {!group.workCount && !personal && (
+          <div className="actions">
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() => void loadExample(group.id)}
+            >
+              예제 불러오기
+            </button>
+            <span className="help">미리 써 둔 합성 예제 업무로 흐름을 먼저 볼 수 있습니다.</span>
+          </div>
         )}
         <ul className="task-list">
           {visible.map(({ work, state }) => {
@@ -350,8 +381,8 @@ export function Hub() {
         내 문서함
       </h1>
       <p className="muted">
-        내가 속한 팀의 업무와 매뉴얼을 한곳에서 봅니다. 팀 이름을 누르면 팀 화면이 열리고, 팀원
-        초대와 양식은 거기서 합니다.
+        내가 속한 팀의 업무와 매뉴얼을 한곳에서 봅니다. 팀 이름을 누르면 팀 관리(팀원 초대, 진행
+        현황, 양식, 설정)가 열립니다.
       </p>
       <div className="task-toolbar">
         <div className="task-search">

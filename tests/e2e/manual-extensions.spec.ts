@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   loadExample,
   openAsNewReader,
-  openCurrentTeam,
+  openLibrary,
   signUpAndVerify,
   turnOnLinkSharing,
 } from "./helpers";
@@ -19,18 +19,17 @@ test("search and status chips combine on the task cards", async ({ page }) => {
   await page.getByLabel("업무 검색").fill("계정");
   await page.getByRole("button", { name: /^게시됨/ }).click();
   await expect(page.getByText("조건에 맞는 업무가 없습니다.")).toBeVisible();
-  await page.getByRole("button", { name: /^할 일 있음/ }).click();
-  await expect(page.getByRole("link", { name: "검수하고 게시" })).toBeVisible();
+  await page.getByRole("button", { name: /^내가 할 일/ }).click();
+  await expect(page.getByText("검수 전", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "신입 구성원 업무 계정 발급" }).first().click();
   await page.getByLabel("원본과 업무 내용을 확인했습니다.").check();
   await page.getByLabel("미확인 항목이 남아 있음을 확인했습니다.").check();
   await page.getByRole("button", { name: "검수 완료·버전 게시" }).click();
   await expect(page.getByText("검수 완료 · 버전 1", { exact: true })).toBeVisible();
-  await openCurrentTeam(page);
+  await openLibrary(page);
   await page.getByRole("button", { name: /^게시됨/ }).click();
   await expect(page.getByRole("heading", { name: "신입 구성원 업무 계정 발급" })).toBeVisible();
   await expect(page.getByText("게시됨 v1", { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "매뉴얼 보기" })).toBeVisible();
 });
 test("publication comparison shows changed fields while a later draft remains private", async ({
   page,
@@ -91,22 +90,22 @@ test("unpublished task changes stay actionable until republished", async ({ page
   await page.getByLabel("업무 목적", { exact: true }).fill("게시 전에 다시 확인해야 할 새 목적");
   await page.getByRole("button", { name: "초안 저장", exact: true }).click();
   await expect(page.getByText("초안을 저장했습니다. 검수 후 게시할 수 있습니다.")).toBeVisible();
-  await openCurrentTeam(page);
-  await page.getByRole("button", { name: /^할 일 있음/ }).click();
+  await openLibrary(page);
+  await page.getByRole("button", { name: /^내가 할 일/ }).click();
   const card = page.getByRole("listitem").filter({
     has: page.getByRole("heading", { name: "신입 구성원 업무 계정 발급", exact: true }),
   });
   await expect(card.getByText("미게시 변경", { exact: true })).toBeVisible();
   await expect(card.getByText("게시됨 v1", { exact: true })).toHaveCount(0);
-  await card.getByRole("link", { name: "검수하고 게시", exact: true }).click();
+  // 줄을 누르면 지금 할 일(검수하고 게시)인 매뉴얼 화면이 열린다.
+  await card.getByRole("link", { name: "신입 구성원 업무 계정 발급", exact: true }).click();
   await expect(page.getByText("게시 전에 다시 확인해야 할 새 목적", { exact: true })).toBeVisible();
   await publish(2);
-  await openCurrentTeam(page);
-  await page.getByRole("button", { name: /^할 일 있음/ }).click();
+  await openLibrary(page);
+  await page.getByRole("button", { name: /^내가 할 일/ }).click();
   await expect(card).toHaveCount(0);
   await page.getByRole("button", { name: /^게시됨/ }).click();
   await expect(card.getByText("게시됨 v2", { exact: true })).toBeVisible();
-  await expect(card.getByRole("link", { name: "매뉴얼 보기", exact: true })).toBeVisible();
 });
 
 test("saving the same published content does not create a task", async ({ page }) => {
@@ -120,9 +119,9 @@ test("saving the same published content does not create a task", async ({ page }
   await page.getByRole("link", { name: "초안 수정", exact: true }).click();
   await page.getByRole("button", { name: "초안 저장", exact: true }).click();
   await expect(page.getByText("초안을 저장했습니다. 검수 후 게시할 수 있습니다.")).toBeVisible();
-  await openCurrentTeam(page);
+  await openLibrary(page);
   await expect(page.getByText("게시됨 v1", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: /^할 일 있음/ }).click();
+  await page.getByRole("button", { name: /^내가 할 일/ }).click();
   await expect(page.getByRole("heading", { name: "신입 구성원 업무 계정 발급" })).toHaveCount(0);
   await page.getByRole("button", { name: /^게시됨/ }).click();
   await expect(page.getByRole("heading", { name: "신입 구성원 업무 계정 발급" })).toBeVisible();

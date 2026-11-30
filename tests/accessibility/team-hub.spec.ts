@@ -73,34 +73,22 @@ for (const role of ["member", "admin"] as const) {
         await invite.fill("synthetic@example.com");
         await expect(page.getByRole("button", { name: "초대 메일 보내기" })).toBeEnabled();
         await noOverflow();
-        await page.getByRole("button", { name: "팀 화면 보기" }).click();
+        await page.getByRole("button", { name: "팀 관리 보기" }).click();
       } else {
-        await expect(invite).toHaveCount(0);
+        // 팀 관리는 팀원·초대 탭으로 열리므로 관리자에게는 초대 칸이 바로 보인다.
+        if (role === "admin") await expect(invite).toBeVisible();
+        else await expect(invite).toHaveCount(0);
         await expect(notice).toHaveCount(0);
       }
 
       const tabs = page.getByRole("tablist", { name: `${name} 메뉴` });
-      const labels = [
-        "업무",
-        "팀원·초대",
-        ...(role === "admin" ? ["진행 현황"] : []),
-        "양식",
-        "팀 설정",
-      ];
-      const ids = [
-        "works",
-        "members",
-        ...(role === "admin" ? ["progress"] : []),
-        "forms",
-        "settings",
-      ];
+      // 업무 목록은 내 문서함에 있고, 팀 화면은 팀 관리 탭만 둔다.
+      const labels = ["팀원·초대", ...(role === "admin" ? ["진행 현황"] : []), "양식", "팀 설정"];
+      const ids = ["members", ...(role === "admin" ? ["progress"] : []), "forms", "settings"];
       await expect(tabs.getByRole("tab")).toHaveCount(labels.length);
       if (role === "member")
         await expect(tabs.getByRole("tab", { name: "진행 현황", exact: true })).toHaveCount(0);
-      await expect(
-        page.getByRole("tabpanel").getByRole("link", { name: manual.draft.title, exact: true }),
-      ).toBeVisible();
-      await tabs.getByRole("tab", { name: "업무", exact: true }).focus();
+      await tabs.getByRole("tab", { name: "팀원·초대", exact: true }).focus();
       for (const [index, label] of labels.entries()) {
         const tab = tabs.getByRole("tab", { name: label, exact: true });
         await expect(tab).toBeFocused();
@@ -118,7 +106,7 @@ for (const role of ["member", "admin"] as const) {
         const bounds = await tab.boundingBox();
         expect(bounds?.height).toBeGreaterThanOrEqual(44);
         expect(bounds?.width).toBeGreaterThanOrEqual(44);
-        if (index === 1) {
+        if (ids[index] === "members") {
           await expect(panel.getByRole("heading", { name: "팀원 1명" })).toBeVisible();
           if (role === "admin") await expect(invite).toBeVisible();
           else await expect(invite).toHaveCount(0);
@@ -158,10 +146,10 @@ for (const role of ["member", "admin"] as const) {
         await noOverflow();
         await tab.press("ArrowRight");
       }
-      const works = tabs.getByRole("tab", { name: "업무", exact: true });
-      await expect(works).toBeFocused();
-      await expect(works).toHaveAttribute("aria-selected", "true");
-      await works.press("ArrowLeft");
+      const first = tabs.getByRole("tab", { name: "팀원·초대", exact: true });
+      await expect(first).toBeFocused();
+      await expect(first).toHaveAttribute("aria-selected", "true");
+      await first.press("ArrowLeft");
       await expect(tabs.getByRole("tab", { name: "팀 설정" })).toBeFocused();
       await expect(page).toHaveURL(/\?tab=settings$/);
       await page.screenshot({ path: testInfo.outputPath("team-hub.png"), fullPage: true });

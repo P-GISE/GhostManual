@@ -40,7 +40,7 @@ for (const unavailable of [false, true]) {
     }, marker);
     await crumb.getByRole("link", { name: team.name, exact: true }).click();
     await expect(page).toHaveURL(`${origin}/teams/${team.id}`);
-    await expect(page.getByRole("heading", { name: "업무", level: 2, exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "새 업무 등록", exact: true })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-crumb-document", marker);
     await page.getByRole("tab", { name: "팀 설정", exact: true }).click();
     const renamed = "갱신된 합성 팀";
@@ -57,7 +57,6 @@ for (const unavailable of [false, true]) {
           json: { error: { code: "unavailable", message: "합성 조회 실패", retryable: false } },
         }),
       );
-    await page.getByRole("tab", { name: "업무", exact: true }).click();
     await page.getByRole("link", { name: "새 업무 등록", exact: true }).click();
     await expect(page).toHaveURL(`${origin}/sources/new`);
     if (unavailable) {
@@ -68,9 +67,9 @@ for (const unavailable of [false, true]) {
           .filter({ hasText: "문서함을 확인하지 못했습니다." }),
       ).toBeVisible();
       await expect(crumb).toHaveCount(0);
-      await expect(page.getByLabel("자료 제목", { exact: true })).toHaveCount(0);
+      await expect(page.getByLabel("업무 제목", { exact: true })).toHaveCount(0);
     } else {
-      await expect(page.getByLabel("자료 제목", { exact: true })).toBeVisible();
+      await expect(page.getByLabel("업무 제목", { exact: true })).toBeVisible();
       await expect(crumb.getByRole("link", { name: renamed, exact: true })).toHaveAttribute(
         "href",
         `/teams/${team.id}`,

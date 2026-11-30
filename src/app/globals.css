@@ -1038,9 +1038,9 @@ select {
     padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
       env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   }
-  .chat-float:not([hidden]) + .chat-launcher {
-    display: none;
-  }
+}
+.chat-float:not([hidden]) + .chat-launcher {
+  display: none;
 }
 .help-steps {
   list-style: none;
