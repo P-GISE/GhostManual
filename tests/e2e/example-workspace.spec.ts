@@ -33,7 +33,9 @@ test("example creation rejects a shared-cookie team change and retries into the 
     await selectedRegion.getByRole("button", { name: "예제 불러오기" }).click();
     expect((await response).status()).toBe(409);
     expect(intercepted).toBe(true);
-    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "문서함이 바뀌었습니다." }),
+    ).toBeVisible();
     await page.unroute("**/api/workspace/example");
     await openLibrary(page);
     for (const name of ["예제 선택 팀", "다른 탭 팀"]) {
