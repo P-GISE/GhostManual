@@ -1766,3 +1766,133 @@ button.danger:hover:not(:disabled) {
   color: var(--muted);
   font-size: 13px;
 }
+/* 내 문서함 트리 보기: 왼쪽 트리, 오른쪽 미리보기. 좁으면 위아래로 쌓인다. */
+.hub-view {
+  margin-top: 8px;
+}
+.hub-tree {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: 16px;
+}
+.tree,
+.tree-preview {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+.tree {
+  display: block;
+  padding: 8px;
+}
+.tree li {
+  margin: 0;
+}
+.tree details {
+  border: 0;
+  padding: 0;
+}
+.tree ul {
+  list-style: none;
+  margin: 0 0 0 13px;
+  padding: 0 0 0 12px;
+  border-left: 1px solid var(--border);
+}
+.tree > ul {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tree summary {
+  list-style: none;
+  cursor: pointer;
+  margin: 0;
+}
+.tree summary::marker {
+  content: "";
+}
+.tree summary::-webkit-details-marker {
+  display: none;
+}
+.tree-node {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
+  justify-content: flex-start;
+  cursor: pointer;
+}
+.tree-node:hover,
+.tree button.tree-node:hover:not(:disabled) {
+  background: var(--tint);
+  color: inherit;
+}
+.tree-node[aria-current="true"] {
+  background: var(--tint);
+  font-weight: 700;
+}
+.tree-node.team {
+  font-weight: 800;
+}
+.tree-node.leaf {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.tree-node.leaf[aria-current="true"] {
+  color: inherit;
+}
+.tree-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tree-twist {
+  flex: none;
+  width: 12px;
+  font-size: 0.65rem;
+  color: var(--muted);
+}
+.tree details[open] > summary .tree-twist {
+  transform: rotate(90deg);
+}
+.tree li.help,
+.tree .actions {
+  padding: 6px 8px;
+}
+.tree-preview {
+  padding: 18px;
+}
+.tree-preview h2 {
+  margin: 4px 0 12px;
+  overflow-wrap: anywhere;
+}
+.tree-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 16px;
+  margin: 12px 0;
+}
+.tree-facts dt {
+  color: var(--muted);
+}
+.tree-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .hub-tree {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
