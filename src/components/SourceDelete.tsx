@@ -12,8 +12,6 @@ export function SourceDelete({
 }) {
   return (
     <>
-      {" "}
-      <hr />
       <h2>원본 삭제</h2>
       <p className="help">
         이 원본과 연결된 매뉴얼, 공유 링크와 질문 기록을 영구 삭제합니다. 다른 원본은 유지됩니다.

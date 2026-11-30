@@ -118,7 +118,8 @@ input[type="file"]::file-selector-button {
   font: inherit;
   cursor: pointer;
 }
-input[type="checkbox"] {
+input[type="checkbox"],
+input[type="radio"] {
   width: 18px;
   height: 18px;
   flex: 0 0 18px;
@@ -423,7 +424,8 @@ li {
 .split > * {
   min-width: 0;
 }
-.split > aside {
+.split > aside,
+.split > .stack > aside {
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -431,7 +433,8 @@ li {
 .evidence-panel h2 {
   margin-top: 0;
 }
-.split > aside > h2 {
+.split > aside > h2,
+.split > .stack > aside > h2 {
   margin-bottom: -8px;
 }
 .document {
@@ -582,7 +585,7 @@ hr {
   margin-bottom: 24px;
 }
 
-input:not([type="checkbox"]):not([type="file"]),
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 select {
   height: 48px;
 }
@@ -1786,10 +1789,35 @@ button.danger:hover:not(:disabled) {
   margin-top: 28px;
 }
 /* 업무·매뉴얼·양식 화면 머리의 위치 표시 */
-.crumb {
-  margin-bottom: 14px;
+.crumb,
+.team-crumb {
+  margin: 0 0 14px;
   color: var(--muted);
   font-size: 13px;
+}
+/* 좁은 본문 화면에서는 위치 표시도 본문 폭에 맞춘다. */
+.crumb:has(+ .prose) {
+  max-width: 760px;
+  margin-inline: auto;
+}
+.spaced {
+  margin-top: 28px;
+}
+.stack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin-top: 16px;
+  align-content: start;
+}
+.split > .stack {
+  margin-top: 0;
+}
+.stack > .panel + .panel {
+  margin-top: 0;
+}
+.hub-legacy {
+  margin-block: 20px;
 }
 /* 내 문서함 트리 보기: 왼쪽 트리, 오른쪽 미리보기. 좁으면 위아래로 쌓인다. */
 .hub-view {

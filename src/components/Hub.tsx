@@ -384,52 +384,61 @@ export function Hub() {
         내가 속한 팀의 업무와 매뉴얼을 한곳에서 봅니다. 팀 이름을 누르면 팀 관리(팀원 초대, 진행
         현황, 양식, 설정)가 열립니다.
       </p>
-      <div className="task-toolbar">
-        <div className="task-search">
-          <input
-            type="search"
-            maxLength={100}
-            disabled={switching}
-            aria-label="업무 검색"
-            placeholder="업무·매뉴얼 이름으로 찾기"
-            value={query}
-            onChange={(event) => {
-              resetSearch();
-              setQuery(event.target.value);
-            }}
-          />
-        </div>
-        <fieldset className="task-chips" aria-label="상태로 거르기">
-          {chips.map((chip) => (
-            <button
-              key={chip.id}
-              type="button"
-              aria-pressed={filter === chip.id}
-              disabled={switching}
-              onClick={() => {
-                if (filter !== chip.id) {
+      {!empty && (
+        <>
+          <div className="task-toolbar">
+            <div className="task-search">
+              <input
+                type="search"
+                maxLength={100}
+                disabled={switching}
+                aria-label="업무 검색"
+                placeholder="업무·매뉴얼 이름으로 찾기"
+                value={query}
+                onChange={(event) => {
                   resetSearch();
-                  setFilter(chip.id);
-                }
-              }}
-            >
-              {chip.label} {chip.count}
-            </button>
-          ))}
-        </fieldset>
-      </div>
-      <fieldset className="task-chips hub-view" aria-label="보기 방식">
-        {(
-          [
-            ["group", "팀별 묶음"],
-            ["tree", "트리"],
-          ] as const
-        ).map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={view === id} onClick={() => chooseView(id)}>
-            {label}
-          </button>
-        ))}
-      </fieldset>
+                  setQuery(event.target.value);
+                }}
+              />
+            </div>
+            <fieldset className="task-chips" aria-label="상태로 거르기">
+              {chips.map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  aria-pressed={filter === chip.id}
+                  disabled={switching}
+                  onClick={() => {
+                    if (filter !== chip.id) {
+                      resetSearch();
+                      setFilter(chip.id);
+                    }
+                  }}
+                >
+                  {chip.label} {chip.count}
+                </button>
+              ))}
+            </fieldset>
+          </div>
+          <fieldset className="task-chips hub-view" aria-label="보기 방식">
+            {(
+              [
+                ["group", "팀별 묶음"],
+                ["tree", "트리"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={view === id}
+                onClick={() => chooseView(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </fieldset>
+        </>
+      )}
       {loading && (
         <p className="loading" role="status">
           내 문서함을 불러오고 있습니다.
@@ -579,7 +588,7 @@ export function Hub() {
         </>
       )}
       {overview && (
-        <div className="actions">
+        <div className="actions hub-legacy">
           <Link
             href="/templates"
             aria-disabled={busy || failed || loadedKey !== key}

@@ -7,7 +7,7 @@ import { http } from "../lib/client";
 import { CHAT_STORAGE_PREFIX } from "./QuestionForm";
 
 // Remounted per path (key) so the name refreshes after login or logout.
-function AccountMenu() {
+function AccountMenu({ active }: { readonly active: boolean }) {
   const [name, setName] = useState<string | null>(null);
   const [admin, setAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -52,7 +52,7 @@ function AccountMenu() {
   return name ? (
     <span className="account">
       {admin && <Link href="/admin">관리자</Link>}
-      <Link className="account-name" href="/account">
+      <Link className="account-name" href="/account" data-active={active}>
         {name}
       </Link>
       <button type="button" className="secondary" disabled={busy} onClick={logout}>
@@ -94,7 +94,7 @@ export function Navigation() {
               {label}
             </Link>
           ))}
-          <AccountMenu key={pathname} />
+          <AccountMenu key={pathname} active={pathname === "/account"} />
         </nav>
       )}
     </header>
