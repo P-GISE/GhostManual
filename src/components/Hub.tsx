@@ -233,7 +233,7 @@ export function Hub() {
     setError("");
     try {
       await http.post("/api/session/workspace", { json: { workspaceId } });
-      await http.post("/api/workspace/example");
+      await http.post("/api/workspace/example", { json: { workspaceId } });
       if (mounted.current) setReload((value) => value + 1);
     } catch (e) {
       const detail = await message(e);
