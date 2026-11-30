@@ -75,6 +75,7 @@ for (const role of ["member", "admin"] as const) {
         await noOverflow();
         await page.getByRole("button", { name: "팀 관리 보기" }).click();
       } else {
+        // 팀 관리는 팀원·초대 탭으로 열리므로 관리자에게는 초대 칸이 바로 보인다.
         if (role === "admin") await expect(invite).toBeVisible();
         else await expect(invite).toHaveCount(0);
         await expect(notice).toHaveCount(0);
