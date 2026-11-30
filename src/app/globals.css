@@ -746,6 +746,21 @@ select {
   margin: 12px 0 0;
   min-width: 0;
 }
+/* 후속 질문은 원래 질문 안에 들여 쓴다. */
+.followup {
+  border: 0;
+  border-left: 3px solid var(--border);
+  margin: 12px 0 0;
+  padding: 2px 0 2px 14px;
+  min-width: 0;
+}
+.followup-history {
+  margin-top: 4px;
+  padding-left: 14px;
+  border-left: 3px solid var(--border);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
 .question-meta {
   display: flex;
   flex-wrap: wrap;

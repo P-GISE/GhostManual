@@ -53,6 +53,8 @@ const questionSchema = z.object({
   skipped: z.boolean(),
   source: z.enum(["rule", "ai"]),
   groupPositions: z.array(z.number()),
+  followup: FollowupHistorySchema.nullable().default(null),
+  followupChecked: z.boolean().default(false),
 });
 export type Question = z.infer<typeof questionSchema>;
 const fileBase = {

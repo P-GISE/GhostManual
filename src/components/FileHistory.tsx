@@ -44,6 +44,13 @@ export function FileHistory({
                     ? `A. ${q.answer}`
                     : "답변 없음 · 게시 전에 확인 필요로 확인됨"}
                 </dd>
+                {q.followup && (
+                  <dd className="followup-history">
+                    추가 질문. {q.followup.question}
+                    <br />
+                    {q.followup.answer !== null ? `A. ${q.followup.answer}` : "답하지 않음"}
+                  </dd>
+                )}
               </div>
             ))}
           </dl>
