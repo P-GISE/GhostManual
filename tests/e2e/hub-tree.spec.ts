@@ -113,19 +113,25 @@ for (const personal of [false, true]) {
     await next.focus();
     await next.press("Enter");
     await expect(group.getByText("페이지 업무 11", { exact: true })).toBeVisible();
-    await expect.soft(summary).toBeFocused();
-    await expect.soft(summary).toHaveAttribute("aria-current", "true");
-    await expect.soft(preview.getByRole("heading", { name: groupName, exact: true })).toBeVisible();
+    await expect.soft(summary, { timeout: 1000 }).toBeFocused();
+    await expect.soft(summary, { timeout: 1000 }).toHaveAttribute("aria-current", "true");
+    await expect
+      .soft(preview.getByRole("heading", { name: groupName, exact: true }), { timeout: 1000 })
+      .toBeVisible();
     await expect(group.getByText("페이지 업무 1", { exact: true })).toHaveCount(0);
 
     await group.getByText("페이지 업무 11", { exact: true }).click();
     await expect(preview.getByRole("heading", { name: "페이지 업무 11" })).toBeVisible();
     await group.getByRole("button", { name: "처음 업무", exact: true }).press("Enter");
     await expect(group.getByText("페이지 업무 1", { exact: true })).toBeVisible();
-    await expect.soft(summary).toBeFocused();
-    await expect.soft(preview.getByRole("heading", { name: groupName, exact: true })).toBeVisible();
+    await expect.soft(summary, { timeout: 1000 }).toBeFocused();
+    await expect
+      .soft(preview.getByRole("heading", { name: groupName, exact: true }), { timeout: 1000 })
+      .toBeVisible();
     await expect(group.getByRole("button", { name: "처음 업무", exact: true })).toBeDisabled();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
   });
 }
 
