@@ -50,6 +50,7 @@ test("owner registers a template, sees candidates with the warning, then deletes
 
 test("a wrong file type is refused and a template without text says so", async ({ page }) => {
   await signUpAndVerify(page);
+  await openCurrentTeam(page);
   await page.getByRole("tab", { name: "양식", exact: true }).click();
   await page.getByLabel("양식 파일").setInputFiles({
     name: "메모.docx",

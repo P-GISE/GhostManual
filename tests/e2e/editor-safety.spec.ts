@@ -32,7 +32,7 @@ test("owner can clear optional lists and cancel unsaved navigation", async ({ pa
 test("source registration preserves input when navigation is cancelled", async ({ page }) => {
   await signUpAndVerify(page);
   await page.getByRole("link", { name: "새 업무 등록" }).click();
-  await page.getByLabel("자료 제목").fill("미저장 원본 제목");
+  await page.getByLabel("업무 제목").fill("미저장 원본 제목");
   const sourceUrl = page.url();
   page.once("dialog", async (dialog) => {
     expect(dialog.type()).toBe("confirm");
@@ -43,7 +43,7 @@ test("source registration preserves input when navigation is cancelled", async (
     .getByRole("link", { name: "내 문서함" })
     .click();
   await expect(page).toHaveURL(sourceUrl);
-  await expect(page.getByLabel("자료 제목")).toHaveValue("미저장 원본 제목");
+  await expect(page.getByLabel("업무 제목")).toHaveValue("미저장 원본 제목");
 });
 
 for (const kind of ["manual", "source"] as const) {

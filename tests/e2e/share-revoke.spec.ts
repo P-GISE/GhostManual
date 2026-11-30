@@ -90,7 +90,8 @@ test("owner sees edited draft separately from the published immutable version", 
     page.getByText("초안을 저장했습니다. 검수 후 게시할 수 있습니다.", { exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "검수 화면", exact: true }).click();
-  await expect(page.getByText("초안 · 검수 전", { exact: true })).toBeVisible();
+  // 게시 뒤 초안을 고쳤으니 미게시 변경으로 보인다.
+  await expect(page.getByText("미게시 변경 · 게시 버전 1", { exact: true })).toBeVisible();
   await expect(
     page.getByText("검수하지 않은 새로운 업무 목적입니다.", { exact: true }),
   ).toBeVisible();

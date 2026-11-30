@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openAsNewReader, openCurrentTeam, signUpAndVerify, turnOnLinkSharing } from "./helpers";
+import { openAsNewReader, openLibrary, signUpAndVerify, turnOnLinkSharing } from "./helpers";
 
 const fixture = (name: string) => `tests/fixtures/xlsx/${name}`;
 
@@ -8,9 +8,9 @@ test("an owner uploads two workbook versions, answers questions and sees the cha
 }) => {
   await signUpAndVerify(page);
   await page.goto("/sources/new");
-  await page.getByLabel("자료 제목").fill("월간 정산");
+  await page.getByLabel("업무 제목").fill("월간 정산");
   await page.getByLabel(/엑셀·TXT·Markdown 파일/).setInputFiles(fixture("정산_1029.xlsx"));
-  await page.getByRole("button", { name: "원본 등록" }).click();
+  await page.getByRole("button", { name: "업무 등록" }).click();
   await expect(page.getByRole("heading", { name: "월간 정산", level: 1 })).toBeVisible();
   await expect(page.getByText("이 파일은 어떤 업무를 위한 것인가요?")).toBeVisible();
 
@@ -66,7 +66,7 @@ test("an owner uploads two workbook versions, answers questions and sees the cha
   await page.getByRole("button", { name: /^v1/ }).click();
   await expect(page.getByText("매달 거래처 정산 금액을 맞추는 파일입니다.")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await expect(page.getByText("엑셀 자료 · 버전 2개")).toBeVisible();
+  await expect(page.getByText("엑셀 업무 · 버전 2개")).toBeVisible();
   await page.getByRole("button", { name: "직접 작성하기", exact: true }).click();
   await expect(page).toHaveURL(/\/manuals\/[\w-]+\/edit$/);
 });
@@ -74,9 +74,9 @@ test("an owner uploads two workbook versions, answers questions and sees the cha
 test("a dangerous workbook is refused with a clear message", async ({ page }) => {
   await signUpAndVerify(page);
   await page.goto("/sources/new");
-  await page.getByLabel("자료 제목").fill("위험한 파일");
+  await page.getByLabel("업무 제목").fill("위험한 파일");
   await page.getByLabel(/엑셀·TXT·Markdown 파일/).setInputFiles(fixture("macro.xlsx"));
-  await page.getByRole("button", { name: "원본 등록" }).click();
+  await page.getByRole("button", { name: "업무 등록" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("매크로·암호가 없는 .xlsx");
 });
 
@@ -86,9 +86,9 @@ test("demo: publish a manual from workbook versions and a successor sees the cha
 }) => {
   await signUpAndVerify(page, undefined, "박효민");
   await page.goto("/sources/new");
-  await page.getByLabel("자료 제목").fill("월간 정산");
+  await page.getByLabel("업무 제목").fill("월간 정산");
   await page.getByLabel(/엑셀·TXT·Markdown 파일/).setInputFiles(fixture("정산_1029.xlsx"));
-  await page.getByRole("button", { name: "원본 등록" }).click();
+  await page.getByRole("button", { name: "업무 등록" }).click();
   await expect(page.getByRole("heading", { name: "월간 정산", level: 1 })).toBeVisible();
   const sourceUrl = page.url();
   const purpose = page.getByRole("group", { name: "이 파일은 어떤 업무를 위한 것인가요?" });
@@ -158,9 +158,9 @@ test("demo: publish a manual from workbook versions and a successor sees the cha
 test("concurrent answers retain both results", async ({ page }) => {
   await signUpAndVerify(page);
   await page.goto("/sources/new");
-  await page.getByLabel("자료 제목").fill("답변 경합 검증");
+  await page.getByLabel("업무 제목").fill("답변 경합 검증");
   await page.getByLabel(/엑셀·TXT·Markdown 파일/).setInputFiles(fixture("정산_1029.xlsx"));
-  await page.getByRole("button", { name: "원본 등록" }).click();
+  await page.getByRole("button", { name: "업무 등록" }).click();
   const cards = page.locator("fieldset.question-card");
   await expect(cards).toHaveCount(2);
   let releaseFirst = () => {};
@@ -194,9 +194,9 @@ test("concurrent answers retain both results", async ({ page }) => {
 test("a failed answer keeps the draft editable and manual errors are visible", async ({ page }) => {
   await signUpAndVerify(page);
   await page.goto("/sources/new");
-  await page.getByLabel("자료 제목").fill("실패 복구 검증");
+  await page.getByLabel("업무 제목").fill("실패 복구 검증");
   await page.getByLabel(/엑셀·TXT·Markdown 파일/).setInputFiles(fixture("정산_1029.xlsx"));
-  await page.getByRole("button", { name: "원본 등록" }).click();
+  await page.getByRole("button", { name: "업무 등록" }).click();
   const card = page.locator("fieldset.question-card").first();
   await card.getByLabel("답변").fill("실패해도 보존할 답변");
   await page.route("**/questions/*", (route) =>
@@ -230,9 +230,9 @@ test("a failed answer keeps the draft editable and manual errors are visible", a
 test("a delayed answer does not switch back to an older selection", async ({ page }) => {
   await signUpAndVerify(page);
   await page.goto("/sources/new");
-  await page.getByLabel("자료 제목").fill("버전 선택 경합 검증");
+  await page.getByLabel("업무 제목").fill("버전 선택 경합 검증");
   await page.getByLabel(/엑셀·TXT·Markdown 파일/).setInputFiles(fixture("정산_1029.xlsx"));
-  await page.getByRole("button", { name: "원본 등록" }).click();
+  await page.getByRole("button", { name: "업무 등록" }).click();
   await page.getByRole("button", { name: "새 버전 올리기" }).click();
   await page.getByLabel("새 버전 엑셀 파일").setInputFiles(fixture("정산_1030.xlsx"));
   await page.getByRole("button", { name: "올리고 비교하기" }).click();
@@ -268,9 +268,9 @@ test("a delayed answer does not switch back to an older selection", async ({ pag
 test("a saved upload stays committed when the follow-up read fails", async ({ page }) => {
   await signUpAndVerify(page);
   await page.goto("/sources/new");
-  await page.getByLabel("자료 제목").fill("저장된 버전 복구");
+  await page.getByLabel("업무 제목").fill("저장된 버전 복구");
   await page.getByLabel(/엑셀·TXT·Markdown 파일/).setInputFiles(fixture("정산_1029.xlsx"));
-  await page.getByRole("button", { name: "원본 등록" }).click();
+  await page.getByRole("button", { name: "업무 등록" }).click();
   await expect(page.getByRole("link", { name: "v1 원본 내려받기" })).toBeVisible();
   let posts = 0;
   await page.route("**/api/sources/**", async (route) => {
@@ -289,7 +289,7 @@ test("a saved upload stays committed when the follow-up read fails", async ({ pa
   await page.getByRole("button", { name: "올리고 비교하기" }).click();
   expect((await saved).status()).toBe(201);
   await expect(page.getByRole("status").filter({ hasText: "v2를 저장했습니다" })).toBeVisible();
-  await expect(page.getByText("엑셀 자료 · 버전 2개")).toBeVisible();
+  await expect(page.getByText("엑셀 업무 · 버전 2개")).toBeVisible();
   await expect(page.getByRole("button", { name: /^v2 · 최신/ })).toHaveAttribute(
     "aria-current",
     "true",
@@ -314,18 +314,18 @@ test("registering the next workbook as a new source suggests adding it as a new 
 }) => {
   await signUpAndVerify(page);
   await page.goto("/sources/new");
-  await page.getByLabel("자료 제목").fill("월간 정산");
+  await page.getByLabel("업무 제목").fill("월간 정산");
   await page.getByLabel(/엑셀·TXT·Markdown 파일/).setInputFiles(fixture("정산_1029.xlsx"));
-  await page.getByRole("button", { name: "원본 등록" }).click();
+  await page.getByRole("button", { name: "업무 등록" }).click();
   await expect(page.getByRole("heading", { name: "월간 정산", level: 1 })).toBeVisible();
   await expect(page.getByText(/다음에 이 파일 작업을 마치면/)).toBeVisible();
   const sourceUrl = page.url();
 
   await page.goto("/sources/new");
-  await page.getByLabel("자료 제목").fill("10월 정산");
+  await page.getByLabel("업무 제목").fill("10월 정산");
   await page.getByLabel(/엑셀·TXT·Markdown 파일/).setInputFiles(fixture("정산_1030.xlsx"));
-  await page.getByRole("button", { name: "원본 등록" }).click();
-  const suggestion = page.getByRole("group", { name: "기존 자료의 새 버전인가요?" });
+  await page.getByRole("button", { name: "업무 등록" }).click();
+  const suggestion = page.getByRole("group", { name: "기존 업무의 새 버전인가요?" });
   await expect(suggestion).toContainText("정산_1029.xlsx");
   await suggestion.getByRole("button", { name: "「월간 정산」의 새 버전으로 올리기" }).click();
   await expect(page).toHaveURL(sourceUrl);
@@ -336,15 +336,15 @@ test("registering the next workbook as a new source suggests adding it as a new 
 test("the suggestion can be declined to register a separate source", async ({ page }) => {
   await signUpAndVerify(page);
   await page.goto("/sources/new");
-  await page.getByLabel("자료 제목").fill("월간 정산");
+  await page.getByLabel("업무 제목").fill("월간 정산");
   await page.getByLabel(/엑셀·TXT·Markdown 파일/).setInputFiles(fixture("정산_1029.xlsx"));
-  await page.getByRole("button", { name: "원본 등록" }).click();
+  await page.getByRole("button", { name: "업무 등록" }).click();
   await expect(page.getByRole("heading", { name: "월간 정산", level: 1 })).toBeVisible();
   await page.goto("/sources/new");
-  await page.getByLabel("자료 제목").fill("다른 정산");
+  await page.getByLabel("업무 제목").fill("다른 정산");
   await page.getByLabel(/엑셀·TXT·Markdown 파일/).setInputFiles(fixture("정산_1030.xlsx"));
-  await page.getByRole("button", { name: "원본 등록" }).click();
-  await page.getByRole("button", { name: "새 자료로 등록" }).click();
+  await page.getByRole("button", { name: "업무 등록" }).click();
+  await page.getByRole("button", { name: "새 업무로 등록" }).click();
   await expect(page.getByRole("heading", { name: "다른 정산", level: 1 })).toBeVisible();
 });
 
@@ -353,16 +353,16 @@ test("switching files during a workbook lookup discards the previous suggestions
 }) => {
   await signUpAndVerify(page);
   const file = page.getByLabel(/엑셀·TXT·Markdown 파일/);
-  const submit = page.getByRole("button", { name: "원본 등록" });
+  const submit = page.getByRole("button", { name: "업무 등록" });
   await page.goto("/sources/new");
-  await page.getByLabel("자료 제목").fill("월간 정산");
+  await page.getByLabel("업무 제목").fill("월간 정산");
   await file.setInputFiles(fixture("정산_1029.xlsx"));
   await submit.click();
   await expect(page.getByRole("heading", { name: "월간 정산", level: 1 })).toBeVisible();
   const original = page.url();
 
   await page.goto("/sources/new");
-  await page.getByLabel("자료 제목").fill("다른 업무");
+  await page.getByLabel("업무 제목").fill("다른 업무");
   await file.setInputFiles(fixture("정산_1030.xlsx"));
   const lookedUp = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
@@ -386,25 +386,25 @@ test("switching files during a workbook lookup discards the previous suggestions
     release.resolve();
   }
   await expect(submit).toBeEnabled();
-  await expect(page.getByRole("group", { name: "기존 자료의 새 버전인가요?" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "기존 업무의 새 버전인가요?" })).toHaveCount(0);
   await submit.click();
   await expect(page.getByRole("heading", { name: "다른 업무", level: 1 })).toBeVisible();
-  await expect(page.getByText("원본 자료 · 버전 1")).toBeVisible();
+  await expect(page.getByText("글로 쓴 업무 · 버전 1")).toBeVisible();
   await page.goto(original);
-  await expect(page.getByText("엑셀 자료 · 버전 1개")).toBeVisible();
+  await expect(page.getByText("엑셀 업무 · 버전 1개")).toBeVisible();
 });
 
 test("the library card points to the questions still waiting for an answer", async ({ page }) => {
   await signUpAndVerify(page);
   await page.goto("/sources/new");
-  await page.getByLabel("자료 제목").fill("월간 정산");
+  await page.getByLabel("업무 제목").fill("월간 정산");
   await page.getByLabel(/엑셀·TXT·Markdown 파일/).setInputFiles(fixture("정산_1029.xlsx"));
-  await page.getByRole("button", { name: "원본 등록" }).click();
+  await page.getByRole("button", { name: "업무 등록" }).click();
   await expect(page.getByRole("heading", { name: "월간 정산", level: 1 })).toBeVisible();
   const sourceUrl = page.url();
-  await openCurrentTeam(page);
-  await expect(page.getByRole("heading", { name: "월간 정산" })).toBeVisible();
-  await expect(page.getByText("매뉴얼 없음", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "답할 질문 2개" }).click();
+  // 내 문서함의 줄은 답할 질문 수를 상태로 보이고, 누르면 그 업무로 간다.
+  await openLibrary(page);
+  await expect(page.getByText("답할 질문 2개", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "월간 정산", exact: true }).click();
   await expect(page).toHaveURL(sourceUrl);
 });

@@ -5,11 +5,11 @@ import { signUpAndVerify } from "./helpers";
 test("a thin answer gets one follow-up that can be answered or passed over", async ({ page }) => {
   await signUpAndVerify(page);
   await page.goto("/sources/new");
-  await page.getByLabel("자료 제목").fill("월간 정산");
+  await page.getByLabel("업무 제목").fill("월간 정산");
   await page
     .getByLabel(/엑셀·TXT·Markdown 파일/)
     .setInputFiles("tests/fixtures/xlsx/정산_1029.xlsx");
-  await page.getByRole("button", { name: "원본 등록" }).click();
+  await page.getByRole("button", { name: "업무 등록" }).click();
   const card = page.getByRole("group", { name: "이 파일은 어떤 업무를 위한 것인가요?" });
   await expect(card).toBeVisible();
 
@@ -69,11 +69,11 @@ test("a thin answer gets one follow-up that can be answered or passed over", asy
 test("nothing extra appears when the answer cannot be judged", async ({ page }) => {
   await signUpAndVerify(page);
   await page.goto("/sources/new");
-  await page.getByLabel("자료 제목").fill("월간 정산");
+  await page.getByLabel("업무 제목").fill("월간 정산");
   await page
     .getByLabel(/엑셀·TXT·Markdown 파일/)
     .setInputFiles("tests/fixtures/xlsx/정산_1029.xlsx");
-  await page.getByRole("button", { name: "원본 등록" }).click();
+  await page.getByRole("button", { name: "업무 등록" }).click();
   const card = page.getByRole("group", { name: "이 파일은 어떤 업무를 위한 것인가요?" });
   const judged = page.waitForResponse(
     (response) => response.request().method() === "POST" && response.url().endsWith("/followup"),
@@ -90,11 +90,11 @@ test("nothing extra appears when the answer cannot be judged", async ({ page }) 
 test("a delayed follow-up preserves an unsaved original answer and its focus", async ({ page }) => {
   await signUpAndVerify(page);
   await page.goto("/sources/new");
-  await page.getByLabel("자료 제목").fill("후속 판단 중 답변 수정");
+  await page.getByLabel("업무 제목").fill("후속 판단 중 답변 수정");
   await page
     .getByLabel(/엑셀·TXT·Markdown 파일/)
     .setInputFiles("tests/fixtures/xlsx/정산_1029.xlsx");
-  await page.getByRole("button", { name: "원본 등록" }).click();
+  await page.getByRole("button", { name: "업무 등록" }).click();
   const card = page.getByRole("group", { name: "이 파일은 어떤 업무를 위한 것인가요?" });
   const question = "누구의 요청이었고, 언제 다시 해야 하나요?";
   const judgeStarted = Promise.withResolvers<void>();

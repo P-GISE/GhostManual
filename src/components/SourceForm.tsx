@@ -131,7 +131,7 @@ export function SourceForm() {
   if (workspace && workspace.name === null)
     return (
       <section className="prose">
-        <span className="eyebrow">원본 자료</span>
+        <span className="eyebrow">팀 문서함</span>
         <h1>새 업무 등록</h1>
         <p className="notice">
           새 업무는 팀 문서함에 올립니다. 내 문서함에서 올릴 팀의 "새 업무 등록"을 누르거나, 팀이
@@ -144,20 +144,23 @@ export function SourceForm() {
     );
   return (
     <section className="prose">
-      <span className="eyebrow">원본 자료</span>
+      <span className="eyebrow">팀 문서함</span>
       <h1>새 업무 등록</h1>
-      <p className="muted">업무 경험을 자유롭게 적어 주세요. 원본은 매뉴얼의 근거로 보존됩니다.</p>
+      <p className="muted">
+        평소 쓰던 업무 파일을 올리거나 업무 내용을 글로 적어 주세요. 올린 원본은 매뉴얼의 근거로
+        보존됩니다.
+      </p>
       <p className="notice">
         <strong>처음 올리는 파일만 여기서 등록하세요.</strong> 이미 등록한 업무 파일의 다음 버전이면
-        문서함에서 그 업무 카드의 <strong>새 버전 올리기</strong>를 누르세요. 여기서 다시 올리면
+        내 문서함에서 그 업무를 열어 <strong>새 버전 올리기</strong>를 누르세요. 여기서 다시 올리면
         이전 버전과 비교되지 않는 별개의 업무가 됩니다.
       </p>
       <div className="notice">
-        자료는 팀 문서함에 보관되고, 올린 사람이 팀을 떠나도 팀에 남습니다. AI 기능이 활성화되면
+        업무는 팀 문서함에 보관되고, 올린 사람이 팀을 떠나도 팀에 남습니다. AI 기능이 활성화되면
         필요한 원문이 외부 AI 제공자에게 전송될 수 있습니다.
       </div>
       <form onSubmit={submit}>
-        <label htmlFor="title">자료 제목</label>
+        <label htmlFor="title">업무 제목</label>
         <input
           id="title"
           required
@@ -223,9 +226,9 @@ export function SourceForm() {
           <p className="notice" role="status">
             파일을 올리면 업무 내용은 따로 쓰지 않습니다.{" "}
             {/\.xlsx$/i.test(file.name)
-              ? "엑셀은 등록한 뒤 원본 화면의 질문에 답하며 설명을 남깁니다."
+              ? "엑셀은 등록한 뒤 업무 화면의 질문에 답하며 설명을 남깁니다."
               : versionedFilePattern.test(file.name)
-                ? "업무 파일은 처리 후 원본 화면의 질문에 답하며 설명을 남깁니다."
+                ? "업무 파일은 처리 후 업무 화면의 질문에 답하며 설명을 남깁니다."
                 : "파일 안의 글이 업무 내용으로 등록됩니다."}
             {text && " 입력한 업무 내용은 저장되지 않습니다. 쓰려면 파일 선택을 지우세요."}
           </p>
@@ -249,10 +252,10 @@ export function SourceForm() {
           </>
         )}
         {similar && file && (
-          <fieldset className="panel" aria-label="기존 자료의 새 버전인가요?">
-            <h2>기존 자료의 새 버전인가요?</h2>
+          <fieldset className="panel" aria-label="기존 업무의 새 버전인가요?">
+            <h2>기존 업무의 새 버전인가요?</h2>
             <p>
-              <strong>{file.name}</strong>은 이미 올린 같은 형식의 자료와 이름이나 내용이
+              <strong>{file.name}</strong>은 이미 올린 같은 형식의 업무와 이름이나 내용이
               비슷합니다. 같은 파일의 다음 버전이라면 새 버전으로 올려야 이전 버전과 비교해 바뀐
               부분을 묻습니다.
             </p>
@@ -274,7 +277,7 @@ export function SourceForm() {
                 disabled={busy}
                 onClick={() => register(true)}
               >
-                새 자료로 등록
+                새 업무로 등록
               </button>
             </div>
           </fieldset>
@@ -286,7 +289,7 @@ export function SourceForm() {
         )}
         <div className="actions">
           <button type="submit" disabled={busy}>
-            {busy ? "등록하고 있습니다…" : "원본 등록"}
+            {busy ? "등록하고 있습니다…" : "업무 등록"}
           </button>
         </div>
       </form>

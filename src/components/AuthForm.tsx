@@ -162,6 +162,7 @@ export function LoginForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [unverified, setUnverified] = useState(false);
+  const [wrongLogin, setWrongLogin] = useState(false);
   const [loggedIn, setLoggedIn] = useState<string | null>(null);
   async function verifySession(expiresAt: string) {
     setBusy(true);
@@ -193,6 +194,7 @@ export function LoginForm({
     setBusy(true);
     setError("");
     setUnverified(false);
+    setWrongLogin(false);
     let status: number | undefined;
     try {
       const response = await http.post("/api/auth/login", { json: { email, password } });
@@ -203,7 +205,9 @@ export function LoginForm({
       setLoggedIn(session.expiresAt);
       await verifySession(session.expiresAt);
     } catch (e) {
-      if (mounted.current) record(requestDiagnostic("login", e, status));
+      const wrong = e instanceof HTTPError && e.response.status === 401;
+      if (mounted.current && !wrong) record(requestDiagnostic("login", e, status));
+      setWrongLogin(wrong);
       setUnverified(e instanceof HTTPError && e.response.status === 403);
       setError(await message(e));
       setBusy(false);
@@ -261,7 +265,7 @@ export function LoginForm({
           </button>
         </div>
       )}
-      {error && <RequestDiagnostics />}
+      {error && !wrongLogin && <RequestDiagnostics />}
       <p className="help">
         <Link href="/forgot-password">비밀번호를 잊으셨나요?</Link>
       </p>

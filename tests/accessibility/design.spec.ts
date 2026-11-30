@@ -165,7 +165,7 @@ test("form placeholder remains readable against its input background", async ({ 
     });
   });
   await page.goto("/sources/new");
-  const colors = await page.getByLabel("자료 제목").evaluate((input) => ({
+  const colors = await page.getByLabel("업무 제목").evaluate((input) => ({
     text: getComputedStyle(input, "::placeholder").color,
     background: getComputedStyle(input).backgroundColor,
   }));

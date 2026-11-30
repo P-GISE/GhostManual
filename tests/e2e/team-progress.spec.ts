@@ -11,11 +11,11 @@ test("admins see the progress tab with each task's step; members do not", async 
   await page.getByLabel("팀 이름").fill("진행 검증 팀");
   await page.getByRole("button", { name: "팀 문서함 만들기" }).click();
   await page.getByRole("link", { name: "새 업무 등록" }).click();
-  await page.getByLabel("자료 제목").fill("진행을 볼 업무");
+  await page.getByLabel("업무 제목").fill("진행을 볼 업무");
   await page
     .getByLabel("업무 내용", { exact: true })
     .fill("승인을 확인한 뒤 계정을 발급하고 결과를 기록합니다. ".repeat(10));
-  await page.getByRole("button", { name: "원본 등록", exact: true }).click();
+  await page.getByRole("button", { name: "업무 등록", exact: true }).click();
   await expect(page.getByRole("heading", { name: "진행을 볼 업무" })).toBeVisible();
   const teamId = (await (await page.request.get("/api/workspaces")).json()).find(
     (workspace: { current: boolean }) => workspace.current,
@@ -55,7 +55,10 @@ test("admins see the progress tab with each task's step; members do not", async 
   await other.goto(link);
   await expect(other).toHaveURL(new RegExp(`/teams/${teamId}$`));
   await other.goto(`/teams/${teamId}?tab=progress`);
-  await expect(other.getByRole("tab", { name: "업무" })).toHaveAttribute("aria-selected", "true");
+  await expect(other.getByRole("tab", { name: "팀원·초대" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   await expect(other.getByRole("tab", { name: "진행 현황" })).toHaveCount(0);
   expect((await other.request.get(`/api/workspaces/${teamId}/progress`)).status()).toBe(403);
   await context.close();

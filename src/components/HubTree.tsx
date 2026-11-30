@@ -99,7 +99,7 @@ export function HubTree({
           {group.name !== null && (
             <div className="actions">
               {go(group, "/sources/new", "새 업무 등록", true)}
-              {go(group, `/teams/${group.id}`, "팀 화면 열기")}
+              {go(group, `/teams/${group.id}`, "팀 관리")}
               {group.admin && go(group, `/teams/${group.id}?tab=members`, "팀원 초대")}
             </div>
           )}

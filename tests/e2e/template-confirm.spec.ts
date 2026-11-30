@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { runTemplateJob } from "../../src/lib/template-extraction.ts";
 import { docx, pack, wp } from "../fixtures/documents/native/build.ts";
-import { signUpAndVerify } from "./helpers";
+import { openCurrentTeam, signUpAndVerify } from "./helpers";
 
 test("owner checks candidates, enters items by hand and confirms the default template", async ({
   page,
 }) => {
   await signUpAndVerify(page);
+  await openCurrentTeam(page);
   await page.getByRole("tab", { name: "양식", exact: true }).click();
   await page.getByLabel("양식 파일").setInputFiles({
     name: "인계서.docx",

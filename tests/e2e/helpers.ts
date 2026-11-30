@@ -63,7 +63,7 @@ export async function signUp(page: Page, email = uniqueEmail(), name = "테스�
   await expect(page.getByText("인증 메일을 보냈습니다.")).toBeVisible();
   return email;
 }
-// 팀 문서함을 만들고 그 팀의 업무 탭을 연다. 새 업무는 팀에만 올릴 수 있다.
+// 팀 문서함을 만들고 세션을 그 팀에 맞춘 뒤 내 문서함을 연다. 새 업무는 팀에만 올릴 수 있다.
 export async function createTeam(page: Page, name = "테스트 팀") {
   const headers = { Origin: new URL(page.url()).origin };
   const created = await page.request.post("/api/workspaces", { headers, data: { name } });
@@ -74,14 +74,22 @@ export async function createTeam(page: Page, name = "테스트 팀") {
     data: { workspaceId: id },
   });
   expect(switched.ok()).toBe(true);
-  await openTeam(page, id);
+  await openLibrary(page);
   return id;
 }
-// 팀 화면의 업무 탭(예전의 문서함 목록).
+// 업무 목록은 내 문서함 한 곳에 있다.
+export async function openLibrary(page: Page) {
+  await page.goto("/library");
+  await expect(page.getByRole("heading", { name: "내 문서함", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "팀 만들기" })).toBeVisible();
+}
+// 팀 관리 화면(팀원·초대, 진행 현황, 양식, 팀 설정).
 export async function openTeam(page: Page, id: string) {
   await page.goto(`/teams/${id}`);
-  await expect(page.getByRole("tab", { name: "업무" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("heading", { name: "업무", level: 2, exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "팀원·초대" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
 }
 // 세션을 개인 문서함으로 돌린다. 화면에는 그 길이 없어서 API로 한다.
 export async function usePersonalSession(page: Page) {
@@ -91,7 +99,7 @@ export async function usePersonalSession(page: Page) {
   });
   expect(switched.ok()).toBe(true);
 }
-// 지금 세션이 묶인 팀의 업무 탭으로 돌아간다.
+// 지금 세션이 묶인 팀의 팀 관리 화면을 연다.
 export async function openCurrentTeam(page: Page) {
   const workspaces = (await (await page.request.get("/api/workspaces")).json()) as {
     id: string;
@@ -114,6 +122,7 @@ export async function signUpAndVerify(
   return email;
 }
 export async function loadExample(page: Page) {
+  await openLibrary(page);
   await page.getByRole("button", { name: "예제 불러오기" }).click();
   await expect(
     page.getByRole("link", { name: "신입 구성원 업무 계정 발급" }).first(),

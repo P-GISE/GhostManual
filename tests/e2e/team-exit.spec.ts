@@ -45,8 +45,8 @@ for (const action of ["delete", "leave"] as const) {
       await page.goto("/library");
       await page.getByLabel("팀 이름", { exact: true }).fill("복귀 검증 팀");
       await page.getByRole("button", { name: "팀 문서함 만들기", exact: true }).click();
-      await expect(page.getByRole("button", { name: "팀 화면 보기" })).toBeVisible();
-      await page.getByRole("button", { name: "팀 화면 보기" }).click();
+      await expect(page.getByRole("button", { name: "팀 관리 보기" })).toBeVisible();
+      await page.getByRole("button", { name: "팀 관리 보기" }).click();
       await page.getByRole("tab", { name: "팀 설정", exact: true }).click();
       teamId = new URL(page.url()).pathname.split("/").at(-1) ?? "";
     }

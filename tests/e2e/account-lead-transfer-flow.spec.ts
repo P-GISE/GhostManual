@@ -33,8 +33,8 @@ async function joinTeam(host: Page, guest: Page, teamId: string, headers: Record
     })
     .toBe(teamId);
   // The invitation cookie can arrive before TeamPage finishes its own alignment/reload.
-  // Wait for the aligned work panel before API setup changes the shared cookie again.
-  await expect(guest.getByRole("heading", { name: "업무", level: 2, exact: true })).toBeVisible();
+  // Wait for the aligned team page before API setup changes the shared cookie again.
+  await expect(guest.getByRole("link", { name: "새 업무 등록", exact: true })).toBeVisible();
 }
 
 async function openLeadTeam(page: Page, teamId: string, name: string) {

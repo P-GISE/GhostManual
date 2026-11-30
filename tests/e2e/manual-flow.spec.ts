@@ -50,11 +50,11 @@ test("prewritten example can be reviewed shared and searched without pretending 
 test("source input remains available when AI is disabled", async ({ page }) => {
   await signUpAndVerify(page);
   await page.getByRole("link", { name: "새 업무 등록" }).click();
-  await page.getByLabel("자료 제목").fill("HTML 원문 안전 표시");
+  await page.getByLabel("업무 제목").fill("HTML 원문 안전 표시");
   const text =
     "<script>window.injected=true</script>" + "승인을 확인하고 업무를 완료합니다. ".repeat(10);
   await page.getByLabel("업무 내용", { exact: true }).fill(text);
-  await page.getByRole("button", { name: "원본 등록", exact: true }).click();
+  await page.getByRole("button", { name: "업무 등록", exact: true }).click();
   await expect(page.getByRole("heading", { name: "HTML 원문 안전 표시" })).toBeVisible();
   expect(await page.evaluate(() => Reflect.get(window, "injected"))).toBeUndefined();
   await expect(page.getByText(text, { exact: true })).toBeVisible();
@@ -92,7 +92,7 @@ test("owner can revise a source then re-review the same manual", async ({ page }
   const input = page.getByLabel("원본 내용", { exact: true });
   await input.fill((await input.inputValue()) + " 새 절차: 발급 후 담당자가 기록합니다.");
   await page.getByRole("button", { name: "새 원본 버전 저장", exact: true }).click();
-  await expect(page.getByText("원본 자료 · 버전 2", { exact: true })).toBeVisible();
+  await expect(page.getByText("글로 쓴 업무 · 버전 2", { exact: true })).toBeVisible();
   await page.goto(manualUrl);
   await expect(page.getByText("재검토 필요", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "초안 수정", exact: true }).click();

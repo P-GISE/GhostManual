@@ -22,7 +22,8 @@ export function LegacyTemplates() {
       ) : workspace.name !== null ? (
         <>
           <p>
-            현재 선택한 문서함은 {workspace.name}입니다. 팀 양식은 팀 화면에서 확인할 수 있습니다.
+            현재 선택한 문서함은 {workspace.name}입니다. 팀 양식은 팀 관리의 양식 탭에서 확인할 수
+            있습니다.
           </p>
           <Link href={`/teams/${workspace.id}?tab=forms`}>팀 양식 보기</Link>
           <p>

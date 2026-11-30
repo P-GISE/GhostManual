@@ -1,13 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { runTemplateJob } from "../../src/lib/template-extraction.ts";
 import { docx, pack, wp } from "../fixtures/documents/native/build.ts";
-import { openAsNewReader, signUpAndVerify, turnOnLinkSharing } from "./helpers";
+import { openAsNewReader, openCurrentTeam, signUpAndVerify, turnOnLinkSharing } from "./helpers";
 
 test("a manual written on a company template is answered item by item, published and read", async ({
   page,
   browser,
 }) => {
   await signUpAndVerify(page);
+  await openCurrentTeam(page);
   // 양식 등록 → 직접 입력 → 확정(첫 양식은 기본 양식이 된다).
   await page.getByRole("tab", { name: "양식", exact: true }).click();
   await page.getByLabel("양식 파일").setInputFiles({
@@ -34,11 +35,11 @@ test("a manual written on a company template is answered item by item, published
 
   // 업무 등록 → 양식을 골라 직접 작성.
   await page.goto("/sources/new");
-  await page.getByLabel("자료 제목").fill("계정 발급 인계");
+  await page.getByLabel("업무 제목").fill("계정 발급 인계");
   await page
     .getByLabel("업무 내용", { exact: true })
     .fill("승인을 확인하고 업무 계정을 발급합니다. ".repeat(10));
-  await page.getByRole("button", { name: "원본 등록", exact: true }).click();
+  await page.getByRole("button", { name: "업무 등록", exact: true }).click();
   await expect(page.getByLabel("매뉴얼 항목")).toHaveValue(/[0-9a-f-]{36}/);
   await page.getByRole("button", { name: "직접 작성하기", exact: true }).click();
   await expect(page.getByRole("heading", { name: "채우지 못한 항목 3개" })).toBeVisible();

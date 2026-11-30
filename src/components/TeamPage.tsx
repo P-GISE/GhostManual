@@ -3,7 +3,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { http, message, read } from "../lib/client";
-import { ManualList } from "./ManualList";
 import { TeamProgress } from "./TeamProgress";
 import { roleText, workspacesSchema } from "./Teams";
 import { TemplateList } from "./TemplateList";
@@ -29,7 +28,6 @@ const teamSchema = z.object({
 type Team = z.infer<typeof teamSchema>;
 
 const tabs = [
-  { id: "works", label: "업무" },
   { id: "members", label: "팀원·초대" },
   { id: "progress", label: "진행 현황" },
   { id: "forms", label: "양식" },
@@ -37,7 +35,7 @@ const tabs = [
 ] as const;
 type TabId = (typeof tabs)[number]["id"];
 
-// 팀 화면. 업무·팀원·양식·설정을 탭으로 묶는다. 주소의 ?tab= 으로 탭을, ?created=1 로 만든 직후 안내를 연다.
+// 팀 관리 화면. 팀원·진행 현황·양식·설정을 탭으로 묶는다. 업무 목록은 내 문서함에 있다. 주소의 ?tab= 으로 탭을, ?created=1 로 만든 직후 안내를 연다.
 export function TeamPage({ id }: { readonly id: string }) {
   const [team, setTeam] = useState<Team | null>(null);
   const [tab, setTab] = useState<TabId | null>(null);
@@ -80,7 +78,7 @@ export function TeamPage({ id }: { readonly id: string }) {
   useEffect(() => {
     let active = true;
     const query = new URLSearchParams(window.location.search);
-    setTab(tabs.find((entry) => entry.id === query.get("tab"))?.id ?? "works");
+    setTab(tabs.find((entry) => entry.id === query.get("tab"))?.id ?? "members");
     setCreated(query.get("created") === "1");
     setTeam(null);
     setAligned(false);
@@ -189,7 +187,7 @@ export function TeamPage({ id }: { readonly id: string }) {
   }
   // 진행 현황은 관리자와 부관리자에게만 보이는 탭이다.
   const shown = tabs.filter((entry) => entry.id !== "progress" || team?.role === "admin");
-  const active = shown.some((entry) => entry.id === tab) ? tab : "works";
+  const active = shown.some((entry) => entry.id === tab) ? tab : "members";
   // 화살표 키로 탭을 옮긴다(WAI-ARIA 탭 패턴).
   function onKey(event: React.KeyboardEvent, index: number) {
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
@@ -303,6 +301,14 @@ export function TeamPage({ id }: { readonly id: string }) {
         </span>{" "}
         <span className="help">팀원 {team.members.length}명</span>
       </p>
+      {/* 업무 목록은 내 문서함에 있다. 이 팀에 올리는 지름길만 둔다. */}
+      {sessionAligned && !(created && admin) && (
+        <p className="actions">
+          <Link className="button" href="/sources/new">
+            새 업무 등록
+          </Link>
+        </p>
+      )}
       {!sessionAligned && !error && (active === "members" || active === "settings") && waiting}
       {error && (
         <p className="error" role="alert">
@@ -348,8 +354,8 @@ export function TeamPage({ id }: { readonly id: string }) {
                 <button type="button" className="secondary" onClick={() => choose("forms")}>
                   양식 먼저 등록
                 </button>
-                <button type="button" className="secondary" onClick={() => choose("works")}>
-                  팀 화면 보기
+                <button type="button" className="secondary" onClick={() => choose("members")}>
+                  팀 관리 보기
                 </button>
               </div>
             ) : (
@@ -377,7 +383,6 @@ export function TeamPage({ id }: { readonly id: string }) {
             ))}
           </div>
           <div id={`panel-${active}`} role="tabpanel" aria-labelledby={`tab-${active}`}>
-            {active === "works" && (sessionAligned ? <ManualList /> : waiting)}
             {active === "forms" && (sessionAligned ? <TemplateList /> : waiting)}
             {active === "progress" && <TeamProgress id={id} />}
             {active === "members" && (

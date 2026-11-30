@@ -13,11 +13,11 @@ test("my library shows every team's work and opens it in the right team", async 
   await page.getByLabel("팀 이름").fill("허브 팀");
   await page.getByRole("button", { name: "팀 문서함 만들기" }).click();
   await page.getByRole("link", { name: "새 업무 등록" }).click();
-  await page.getByLabel("자료 제목").fill("허브에서 볼 업무");
+  await page.getByLabel("업무 제목").fill("허브에서 볼 업무");
   await page
     .getByLabel("업무 내용", { exact: true })
     .fill("승인을 확인한 뒤 계정을 발급하고 결과를 기록합니다. ".repeat(10));
-  await page.getByRole("button", { name: "원본 등록", exact: true }).click();
+  await page.getByRole("button", { name: "업무 등록", exact: true }).click();
   await expect(page.getByRole("heading", { name: "허브에서 볼 업무" })).toBeVisible();
   const sourceUrl = page.url();
 
