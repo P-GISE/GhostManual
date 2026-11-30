@@ -9,8 +9,8 @@ const targetSchema = z.object({ workspaceId: WorkspaceIdSchema });
 export async function POST(request: Request) {
   return endpoint(request, async () => {
     const ctx = await requestSession(request);
-    // Bodyless requests retain the existing current-workspace contract.
-    if (request.body !== null) {
+    // Requests without Content-Type retain the legacy current-workspace contract.
+    if (request.headers.has("content-type")) {
       const target = targetSchema.parse(await readJson(request));
       if (target.workspaceId !== ctx.workspaceId)
         throw new AppError(
