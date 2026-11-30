@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+import { hubOverview, hubPersonalId, hubWork } from "../fixtures/hub-overview";
 import { createTeam, signUpAndVerify, usePersonalSession } from "./helpers";
 
 test("the tree view lists team, work and parts, previews the pick and remembers the view", async ({
@@ -51,4 +52,103 @@ test("the tree view lists team, work and parts, previews the pick and remembers 
   await preview.getByRole("link", { name: "업무 화면 열기" }).click();
   await expect(page).toHaveURL(sourceUrl);
   await expect(page.getByRole("heading", { name: "트리에서 볼 업무" })).toBeVisible();
+});
+
+const soft = expect.configure({ soft: true, timeout: 1000 });
+const secondTeamId = "30000000-0000-4000-8000-000000000005";
+
+// Real Hub/HubTree rendering with bounded, deterministic overview pages; no session writes.
+async function pagedTree(page: Page, personal: boolean) {
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (route.request().method() !== "GET") throw new Error("Tree paging must not write");
+    if (url.pathname === "/api/me")
+      return route.fulfill({ json: { name: "합성 담당자", admin: false } });
+    if (url.pathname === "/api/workspaces") return route.fulfill({ json: [] });
+    if (url.pathname !== "/api/overview") throw new Error("Unexpected tree read");
+    const view = hubOverview();
+    const next = url.searchParams.has("afterWork");
+    const group = {
+      ...view.teams[0],
+      id: personal ? hubPersonalId : secondTeamId,
+      name: "두 번째 팀",
+      workCount: 11,
+      matchingCount: 11,
+      nextWorkCursor: next ? null : "second-page",
+      works: Array.from({ length: next ? 1 : 10 }, (_, index) => ({
+        ...hubWork,
+        id: `40000000-0000-4000-8000-${String(next ? 11 : index + 1).padStart(12, "0")}`,
+        title: `페이지 업무 ${next ? 11 : index + 1}`,
+      })),
+    };
+    await route.fulfill({
+      json: {
+        ...view,
+        counts: { all: 12, todo: 12, published: 0 },
+        teams: personal ? view.teams : [...view.teams, group],
+        personal: personal ? group : null,
+      },
+    });
+  });
+  await page.goto("/library");
+  await page.getByRole("button", { name: "트리", exact: true }).click();
+  const tree = page.getByRole("navigation", { name: "팀과 업무 트리" });
+  await expect(tree).toBeVisible();
+  return tree;
+}
+
+for (const personal of [false, true]) {
+  test(`tree ${personal ? "personal" : "second team"} paging restores keyboard focus and replaces an absent pick`, async ({
+    page,
+  }) => {
+    const tree = await pagedTree(page, personal);
+    const groupName = personal ? "개인 업무" : "두 번째 팀";
+    const summary = tree.locator("summary.team").filter({ hasText: groupName });
+    const group = summary.locator("..");
+    const preview = page.getByRole("region", { name: "고른 항목" });
+    await group.getByText("페이지 업무 1", { exact: true }).click();
+    await group.getByRole("button", { name: "원본 · 버전 1" }).click();
+    await expect(preview.getByRole("heading", { name: "원본 · 버전 1" })).toBeVisible();
+
+    const next = group.getByRole("button", { name: "다음 업무", exact: true });
+    await next.focus();
+    await next.press("Enter");
+    await expect(group.getByText("페이지 업무 11", { exact: true })).toBeVisible();
+    await soft(summary).toBeFocused();
+    await soft(summary).toHaveAttribute("aria-current", "true");
+    await soft(preview.getByRole("heading", { name: groupName, exact: true })).toBeVisible();
+    await expect(group.getByText("페이지 업무 1", { exact: true })).toHaveCount(0);
+
+    await group.getByText("페이지 업무 11", { exact: true }).click();
+    await expect(preview.getByRole("heading", { name: "페이지 업무 11" })).toBeVisible();
+    await group.getByRole("button", { name: "처음 업무", exact: true }).press("Enter");
+    await expect(group.getByText("페이지 업무 1", { exact: true })).toBeVisible();
+    await soft(summary).toBeFocused();
+    await soft(preview.getByRole("heading", { name: groupName, exact: true })).toBeVisible();
+    await expect(group.getByRole("button", { name: "처음 업무", exact: true })).toBeDisabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+  });
+}
+
+test("tree paging another group preserves the visible work and its selected part", async ({
+  page,
+}) => {
+  const tree = await pagedTree(page, false);
+  const preview = page.getByRole("region", { name: "고른 항목" });
+  const first = tree.locator("summary.team").filter({ hasText: "합성 업무 팀" }).locator("..");
+  const second = tree.locator("summary.team").filter({ hasText: "두 번째 팀" }).locator("..");
+  await first.getByText(hubWork.title, { exact: true }).click();
+  const source = first.getByRole("button", { name: "원본 · 버전 1" });
+  await source.click();
+  await second.getByRole("button", { name: "다음 업무", exact: true }).press("Enter");
+  await expect(second.getByText("페이지 업무 11", { exact: true })).toBeVisible();
+  await expect(source).toHaveAttribute("aria-current", "true");
+  await expect(preview.getByRole("heading", { name: "원본 · 버전 1" })).toBeVisible();
+  await expect(preview.getByText(`내 문서함 › 합성 업무 팀 › ${hubWork.title}`)).toBeVisible();
+  await second.getByRole("button", { name: "처음 업무", exact: true }).press("Enter");
+  await expect(second.getByText("페이지 업무 1", { exact: true })).toBeVisible();
+  await expect(source).toHaveAttribute("aria-current", "true");
+  await expect(preview.getByRole("heading", { name: "원본 · 버전 1" })).toBeVisible();
 });

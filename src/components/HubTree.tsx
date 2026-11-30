@@ -36,8 +36,33 @@ export function HubTree({
   readonly pager: (id: string) => ReactNode;
 }) {
   // 고른 항목의 열쇠: 팀은 팀 id, 업무는 업무 id, 그 아래는 "업무 id/종류".
-  const first = groups.flatMap((group) => group.works).find((work) => taskState(work).todo);
-  const [picked, setPicked] = useState(first?.id ?? groups[0]?.id ?? "");
+  const firstGroup =
+    groups.find((group) => group.works.some((work) => taskState(work).todo)) ?? groups[0];
+  const first = firstGroup?.works.find((work) => taskState(work).todo);
+  const [selection, setSelection] = useState({
+    groupId: firstGroup?.id ?? "",
+    key: first?.id ?? firstGroup?.id ?? "",
+  });
+  const selectedGroup = groups.find((group) => group.id === selection.groupId);
+  const picked =
+    selectedGroup &&
+    (selection.key === selectedGroup.id ||
+      selectedGroup.works.some(
+        (work) => selection.key === work.id || selection.key.startsWith(`${work.id}/`),
+      ))
+      ? selection.key
+      : (selectedGroup?.id ?? groups[0]?.id ?? "");
+  // 페이지에서 사라진 선택은 원래 묶음으로 되돌리고 다른 묶음의 선택은 유지한다.
+  if (picked !== selection.key)
+    setSelection({ groupId: selectedGroup?.id ?? groups[0]?.id ?? "", key: picked });
+  const setPicked = (key: string) => {
+    const group = groups.find(
+      (item) =>
+        item.id === key ||
+        item.works.some((work) => key === work.id || key.startsWith(`${work.id}/`)),
+    );
+    if (group) setSelection({ groupId: group.id, key });
+  };
   const go = (group: TreeGroup, href: string, label: string, primary = false) => (
     <Link
       className={primary ? "button" : "button secondary"}
@@ -62,6 +87,13 @@ export function HubTree({
   const branch = (key: string, className: string, children: ReactNode) => (
     // biome-ignore lint/a11y/noStaticElementInteractions: summary는 원래 키보드로 누를 수 있는 요소다.
     <summary
+      id={
+        className === "team"
+          ? groups.find((group) => group.id === key)?.name === null
+            ? "personal-works"
+            : `team-${key}`
+          : undefined
+      }
       className={`tree-node ${className}`}
       aria-current={picked === key ? "true" : undefined}
       onClick={() => setPicked(key)}

@@ -30,7 +30,13 @@ const progressSchema = z.object({
 type Progress = z.infer<typeof progressSchema>;
 
 // 팀 화면의 "진행 현황" 탭. 관리자와 부관리자에게만 보인다(서버도 같은 검사를 한다).
-export function TeamProgress({ id }: { readonly id: string }) {
+export function TeamProgress({
+  id,
+  sessionAligned,
+}: {
+  readonly id: string;
+  readonly sessionAligned: boolean;
+}) {
   const [result, setResult] = useState<{ id: string; data: Progress } | null>(null);
   const [page, setPage] = useState<{ id: string; cursor: string | null }>({ id, cursor: null });
   const [error, setError] = useState("");
@@ -131,7 +137,11 @@ export function TeamProgress({ id }: { readonly id: string }) {
                   return (
                     <tr key={work.id}>
                       <th scope="row">
-                        <Link href={`/sources/${work.id}`}>{work.manualTitle ?? work.title}</Link>
+                        {sessionAligned ? (
+                          <Link href={`/sources/${work.id}`}>{work.manualTitle ?? work.title}</Link>
+                        ) : (
+                          (work.manualTitle ?? work.title)
+                        )}
                       </th>
                       <td>{work.createdByName ?? "-"}</td>
                       <td>
