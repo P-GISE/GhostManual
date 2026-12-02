@@ -66,7 +66,7 @@ export function CellChanges({
               : ""}{" "}
             · 이 기록은 서비스 안에만 저장되며 AI로 보내지 않습니다.
           </p>
-          <div className="table-scroll">
+          <div className="table-scroll capped">
             <table>
               <thead>
                 <tr>

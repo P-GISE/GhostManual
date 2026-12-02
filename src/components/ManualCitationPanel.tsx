@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Dispatch, SetStateAction } from "react";
 import type { Source } from "../lib/client";
 import type { ManualDraft } from "../lib/schemas";
+import { toSections } from "../lib/sections";
 export function ManualCitationPanel({
   source,
   draft,
@@ -16,13 +17,19 @@ export function ManualCitationPanel({
   readonly setDraft: Dispatch<SetStateAction<ManualDraft | null>>;
   readonly invalidReferences: ManualDraft["references"];
 }) {
+  // "steps.0" 같은 내부 이름을 검수 화면과 같은 말로 보인다.
+  const fieldName = (field: string) => {
+    const [id, index] = field.split(".");
+    const name = id === "title" ? "제목" : toSections(draft).find((s) => s.id === id)?.name;
+    return name ? name + (index === undefined ? "" : ` ${Number(index) + 1}번째`) : field;
+  };
   return (
     <div className="panel">
       <h2>원본과 비교</h2>
       <Link href={`/sources/${source.id}`} target="_blank">
         원본 새 창에서 확인
       </Link>
-      <p className="help">원본 revision을 바꾸면 기존 인용을 다시 확인해야 합니다.</p>
+      <p className="help">원본 버전이 바뀌면 기존 인용을 다시 확인해야 합니다.</p>
       <details>
         <summary>현재 원본 · 버전 {source.revision}</summary>
         <p className="source-text">{source.text}</p>
@@ -30,7 +37,7 @@ export function ManualCitationPanel({
       {draft.references.map((ref, index) => (
         <details key={`${ref.paragraphId}-${ref.field}-${ref.quote}`}>
           <summary>
-            {ref.field} · {ref.paragraphId}
+            {fieldName(ref.field)} · 문단 {ref.paragraphId}
           </summary>
           <p className="source-text">{ref.quote}</p>
           {invalidReferences.includes(ref) && (

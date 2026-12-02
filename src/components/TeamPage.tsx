@@ -199,9 +199,14 @@ export function TeamPage({ id }: { readonly id: string }) {
   }
   if (!team || !tab)
     return error ? (
-      <p className="error" role="alert">
-        {error}
-      </p>
+      <>
+        <p className="error" role="alert">
+          {error}
+        </p>
+        <p>
+          <Link href="/library">내 문서함으로</Link>
+        </p>
+      </>
     ) : (
       <p className="loading" role="status">
         팀 문서함을 불러오고 있습니다.

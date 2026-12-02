@@ -160,7 +160,7 @@ export async function retryDocument(
         [view.revisionId],
       )
     ).rows[0];
-    if (!row) throw new AppError("not_found", 404, "자료를 찾을 수 없습니다.");
+    if (!row) throw new AppError("not_found", 404, "업무를 찾을 수 없습니다.");
     return row;
   });
   return registerDocument(

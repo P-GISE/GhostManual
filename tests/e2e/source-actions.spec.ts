@@ -33,9 +33,11 @@ test("confirmed source deletion preserves another source", async ({ page }) => {
   await page.getByRole("button", { name: "업무 등록", exact: true }).click();
   await expect(page.getByRole("heading", { name: "삭제할 자료", level: 1 })).toBeVisible();
   const sourceUrl = page.url();
-  const remove = page.getByRole("button", { name: "이 원본 삭제", exact: true });
+  const remove = page.getByRole("button", { name: "이 업무 삭제", exact: true });
   await expect(remove).toBeDisabled();
-  await page.getByLabel("원본과 연결된 매뉴얼·공유·질문 기록의 영구 삭제를 확인했습니다.").check();
+  await page
+    .getByLabel("이 업무와 연결된 매뉴얼·공유·질문 기록의 영구 삭제를 확인했습니다.")
+    .check();
   await remove.click();
   await expect(page.getByRole("heading", { name: "내 문서함", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "삭제할 자료", exact: true })).toHaveCount(0);
@@ -77,7 +79,7 @@ test("shared reader can inspect linked source without owner actions", async ({ p
     await expect(
       readerPage.getByRole("button", { name: "직접 작성하기", exact: true }),
     ).toHaveCount(0);
-    await expect(readerPage.getByRole("button", { name: "이 원본 삭제", exact: true })).toHaveCount(
+    await expect(readerPage.getByRole("button", { name: "이 업무 삭제", exact: true })).toHaveCount(
       0,
     );
     await expect(readerPage.getByRole("main").getByRole("alert")).toHaveCount(0);

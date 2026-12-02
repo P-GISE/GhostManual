@@ -1,5 +1,6 @@
 "use client";
 import { HTTPError } from "ky";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
@@ -270,11 +271,16 @@ export function SourceDetail({
     return (
       <>
         {error ? (
-          <p className="error" role="alert">
-            {error}
-          </p>
+          <>
+            <p className="error" role="alert">
+              {error}
+            </p>
+            <p>
+              <Link href="/library">내 문서함으로</Link>
+            </p>
+          </>
         ) : (
-          <p role="status">원본을 불러오고 있습니다.</p>
+          <p role="status">업무를 불러오고 있습니다.</p>
         )}
       </>
     );
@@ -462,7 +468,7 @@ export function SourceDetail({
                     setEditing(false);
                   }}
                 >
-                  닫기
+                  취소
                 </button>
               </div>
             </>
