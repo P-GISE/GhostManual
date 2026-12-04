@@ -17,6 +17,6 @@ process.on("message", async (message: { token: string; source: string; question:
     process.send?.({ kind: "failed" });
   } finally {
     await pool.end();
-    process.disconnect();
+    process.disconnect?.();
   }
 });

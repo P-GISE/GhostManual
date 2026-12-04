@@ -68,6 +68,7 @@ it("deduplicates one question across two independent Node processes", async () =
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Missing fixture address");
+  const port = address.port;
   const children: ReturnType<typeof fork>[] = [];
   let outcome = "failed";
   let delta: number[] = [];
@@ -80,7 +81,7 @@ it("deduplicates one question across two independent Node processes", async () =
       env: {
         ...process.env,
         NODE_ENV: "test",
-        FOLLOWUP_TEST_ENDPOINT: `http://127.0.0.1:${address.port}/v1`,
+        FOLLOWUP_TEST_ENDPOINT: `http://127.0.0.1:${port}/v1`,
       },
     });
     children.push(child);
