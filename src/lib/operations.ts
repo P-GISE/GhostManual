@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { workspaceAiAllowed } from "./admin.ts";
-import { transaction } from "./db.ts";
+import { type DbClient, transaction } from "./db.ts";
 import { AppError } from "./errors.ts";
 import { assertSession } from "./session.ts";
 import { newId, type SessionContext } from "./types.ts";
@@ -133,29 +133,35 @@ export const reserveFollowupAi = (ctx: SessionContext) => reserveDailyAi(ctx, "f
 // 양식 읽기(항목 정리)는 문서함당 하루 5회.
 export const reserveTemplateAi = (ctx: SessionContext) => reserveDailyAi(ctx, "template", 5);
 async function reserveDailyAi(ctx: SessionContext, kind: string, max: number): Promise<boolean> {
-  return transaction(async (db) => {
-    await db.query("SELECT pg_advisory_xact_lock(782402)");
-    await assertSession(db, ctx, true);
-    // Blocked accounts keep the rule-based questions; only the AI wording is skipped.
-    if (!(await workspaceAiAllowed(ctx.workspaceId, db, ctx.role === "owner" ? ctx.userId : null)))
-      return false;
-    const day = "(now() AT TIME ZONE 'UTC')::date";
-    const scopes = [
-      { scope: "global", kind: "all", max: Number(process.env["AI_DAILY_LIMIT"] ?? 100) },
-      { scope: ctx.workspaceId, kind, max: workspaceMax(max) },
-    ];
-    for (const quota of scopes) {
-      const count = await db.query<{ attempts: number }>(
-        `SELECT attempts FROM usage_counters WHERE day=${day} AND scope=$1 AND kind=$2`,
-        [quota.scope, quota.kind],
-      );
-      if ((count.rows[0]?.attempts ?? 0) >= quota.max) return false;
-    }
-    for (const quota of scopes)
-      await db.query(
-        `INSERT INTO usage_counters(day,scope,kind,attempts) VALUES(${day},$1,$2,1) ON CONFLICT(day,scope,kind) DO UPDATE SET attempts=usage_counters.attempts+1`,
-        [quota.scope, quota.kind],
-      );
-    return true;
-  });
+  return transaction((db) => reserveDailyAiInTransaction(db, ctx, kind, max));
+}
+export async function reserveDailyAiInTransaction(
+  db: DbClient,
+  ctx: SessionContext,
+  kind: string,
+  max: number,
+): Promise<boolean> {
+  await db.query("SELECT pg_advisory_xact_lock(782402)");
+  await assertSession(db, ctx, true);
+  // Blocked accounts keep the rule-based questions; only the AI wording is skipped.
+  if (!(await workspaceAiAllowed(ctx.workspaceId, db, ctx.role === "owner" ? ctx.userId : null)))
+    return false;
+  const day = "(now() AT TIME ZONE 'UTC')::date";
+  const scopes = [
+    { scope: "global", kind: "all", max: Number(process.env["AI_DAILY_LIMIT"] ?? 100) },
+    { scope: ctx.workspaceId, kind, max: workspaceMax(max) },
+  ];
+  for (const quota of scopes) {
+    const count = await db.query<{ attempts: number }>(
+      `SELECT attempts FROM usage_counters WHERE day=${day} AND scope=$1 AND kind=$2`,
+      [quota.scope, quota.kind],
+    );
+    if ((count.rows[0]?.attempts ?? 0) >= quota.max) return false;
+  }
+  for (const quota of scopes)
+    await db.query(
+      `INSERT INTO usage_counters(day,scope,kind,attempts) VALUES(${day},$1,$2,1) ON CONFLICT(day,scope,kind) DO UPDATE SET attempts=usage_counters.attempts+1`,
+      [quota.scope, quota.kind],
+    );
+  return true;
 }
