@@ -1,7 +1,7 @@
 {
   "downloadLimitBytes": 5242880,
   "totalLimitBytes": 20971520,
-  "totalBytes": 186035,
+  "totalBytes": 539820,
   "rows": [
     {
       "repository": "mwilliamson/mammoth.js",
@@ -14,7 +14,7 @@
         "Application": "Microsoft Office Word",
         "AppVersion": "14.0000"
       },
-      "aggregateXmlBytes": 48722,
+      "aggregateXmlBytes": 50265,
       "license": {
         "spdx": "BSD-2-Clause",
         "url": "https://raw.githubusercontent.com/mwilliamson/mammoth.js/5171a9072f8b7343ab1c9ed3a15d6d372cb59b67/LICENSE",
@@ -26,6 +26,7 @@
       "id": "word-table",
       "format": "docx",
       "expectedStatus": "ready",
+      "expectedDetectionStatus": "docx",
       "expected": {
         "kinds": ["paragraph", "table-row", "table-row", "paragraph"],
         "textLengths": [5, 18, 24, 5],
@@ -46,7 +47,7 @@
         "Application": "Microsoft Macintosh Word",
         "AppVersion": "12.0000"
       },
-      "aggregateXmlBytes": 28456,
+      "aggregateXmlBytes": 30008,
       "license": {
         "spdx": "Apache-2.0",
         "url": "https://raw.githubusercontent.com/apache/poi/2915fbea02307270f9137d678ffaa79343f97f18/legal/LICENSE",
@@ -58,6 +59,7 @@
       "id": "word-headings",
       "format": "docx",
       "expectedStatus": "ready",
+      "expectedDetectionStatus": "docx",
       "expected": {
         "kinds": ["paragraph", "paragraph", "paragraph", "paragraph", "paragraph", "paragraph"],
         "textLengths": [15, 623, 16, 564, 15, 564],
@@ -79,7 +81,7 @@
         "application": "Hancom Office Hangul",
         "appVersion": "12, 0, 0, 535 WIN32LEWindows_10"
       },
-      "aggregateXmlBytes": 87134,
+      "aggregateXmlBytes": 89305,
       "license": {
         "spdx": "MIT",
         "url": "https://raw.githubusercontent.com/edwardkim/rhwp/981ce66b4183b13c1a3b5907e04a8969c8c42034/LICENSE",
@@ -90,15 +92,23 @@
       "provenanceLevel": "package authoring-app metadata only; saving process not observed",
       "id": "hangul-table",
       "format": "hwpx",
-      "expectedStatus": "ready",
-      "expected": {
+      "expectedStatus": "rejected",
+      "expectedDetectionStatus": "rejected",
+      "expected": null,
+      "oracleBasis": "One-off independent Python standard-library source XML inventory; static ordered kind/text/cells-or-null SHA256 and UTF-16 lengths. NFC and CR-to-LF body contract, no trimming or whitespace collapse. No product parser imports or execution. No visual/layout fidelity claim.",
+      "sourceStructureUrl": "https://github.com/edwardkim/rhwp/blob/981ce66b4183b13c1a3b5907e04a8969c8c42034/samples/표-텍스트.hwpx",
+      "sourceOracle": {
         "kinds": ["table-row", "table-row", "table-row"],
         "textLengths": [23, 61, 81],
         "cellLengths": [[11, 11], [5, 6, 5, 11, 5, 6, 5, 11], [14, 14, 15, 4, 7, 7, 9, 4]],
         "contentDigest": "c3cb20e1053cece7aadf2600c4d1185c4894171f0aca31471bac3b8f2a0ac25b"
       },
-      "oracleBasis": "One-off independent Python standard-library source XML inventory; static ordered kind/text/cells-or-null SHA256 and UTF-16 lengths. NFC and CR-to-LF body contract, no trimming or whitespace collapse. No product parser imports or execution. No visual/layout fidelity claim.",
-      "sourceStructureUrl": "https://github.com/edwardkim/rhwp/blob/981ce66b4183b13c1a3b5907e04a8969c8c42034/samples/표-텍스트.hwpx"
+      "securityReason": {
+        "category": "active-content",
+        "parts": ["Scripts/headerScripts.js", "Scripts/sourceScripts.js"],
+        "manifestMediaType": "application/x-javascript ;charset=utf-16",
+        "guard": "Existing documentPackage active Scripts/.js path and script media-type rejection; original bytes unmodified. This is a rejection regression, not extraction success."
+      }
     },
     {
       "repository": "edwardkim/rhwp",
@@ -112,7 +122,7 @@
         "application": "Hancom Office Hangul",
         "appVersion": "13, 0, 0, 711 WIN32LEWindows_10"
       },
-      "aggregateXmlBytes": 204930,
+      "aggregateXmlBytes": 206772,
       "license": {
         "spdx": "MIT",
         "url": "https://raw.githubusercontent.com/edwardkim/rhwp/981ce66b4183b13c1a3b5907e04a8969c8c42034/LICENSE",
@@ -124,6 +134,7 @@
       "id": "hangul-title-table",
       "format": "hwpx",
       "expectedStatus": "ready",
+      "expectedDetectionStatus": "hwpx",
       "expected": {
         "kinds": [
           "paragraph",
@@ -159,7 +170,7 @@
         "Application": "Microsoft Office PowerPoint",
         "AppVersion": "12.0000"
       },
-      "aggregateXmlBytes": 86707,
+      "aggregateXmlBytes": 94362,
       "license": {
         "spdx": "Apache-2.0",
         "url": "https://raw.githubusercontent.com/apache/poi/2915fbea02307270f9137d678ffaa79343f97f18/legal/LICENSE",
@@ -171,6 +182,7 @@
       "id": "powerpoint-sample",
       "format": "pptx",
       "expectedStatus": "ready",
+      "expectedDetectionStatus": "pptx",
       "expected": {
         "kinds": [
           "slide",
@@ -190,6 +202,128 @@
       },
       "oracleBasis": "One-off independent Python standard-library source XML inventory; static ordered kind/text/cells-or-null SHA256 and UTF-16 lengths. NFC and CR-to-LF body contract, no trimming or whitespace collapse. No product parser imports or execution. No visual/layout fidelity claim.",
       "sourceStructureUrl": "https://github.com/apache/poi/blob/2915fbea02307270f9137d678ffaa79343f97f18/test-data/slideshow/sample.pptx"
+    },
+    {
+      "repository": "edwardkim/rhwp",
+      "commit": "981ce66b4183b13c1a3b5907e04a8969c8c42034",
+      "sourcePath": "samples/cellzone-merged-end-fill.hwpx",
+      "url": "https://raw.githubusercontent.com/edwardkim/rhwp/981ce66b4183b13c1a3b5907e04a8969c8c42034/samples/cellzone-merged-end-fill.hwpx",
+      "bytes": 31460,
+      "sha256": "a64e772b67d89bd0da2f901e34b703bbe878f510f9bf3440aad082a076f7839c",
+      "metadata": {
+        "os": "1",
+        "application": "Hancom Office Hangul",
+        "appVersion": "13, 0, 0, 711 WIN32LEWindows_10"
+      },
+      "aggregateXmlBytes": 197237,
+      "license": {
+        "spdx": "MIT",
+        "url": "https://raw.githubusercontent.com/edwardkim/rhwp/981ce66b4183b13c1a3b5907e04a8969c8c42034/LICENSE",
+        "sha256": "1c3a7d5643b163a3ead4965e1bea33b832caee5bfca265efe42afcd7bc696b5b",
+        "scope": "Repository license; no claim to have observed authoring application save.",
+        "bytes": 1072
+      },
+      "provenanceLevel": "package authoring-app metadata and upstream commit report; save process not observed",
+      "id": "hangul-merged-table",
+      "format": "hwpx",
+      "expectedStatus": "ready",
+      "expectedDetectionStatus": "hwpx",
+      "expected": {
+        "kinds": ["table-row", "table-row", "paragraph", "table-row", "paragraph", "paragraph"],
+        "textLengths": [20, 24, 0, 11, 15, 138],
+        "cellLengths": [[0, 19], [1, 22], null, [0, 10], null, null],
+        "contentDigest": "15312138df1de235e89ef2b1664341ddbc3494ee430845f8d27d09ed4f2c3a8c"
+      },
+      "oracleBasis": "One-off independent Python standard-library source XML inventory; static ordered kind/text/cells-or-null SHA256 and UTF-16 lengths. NFC and CR-to-LF body contract, no trimming or whitespace collapse. No product parser imports or execution. No visual/layout fidelity claim.",
+      "sourceStructureUrl": "https://github.com/edwardkim/rhwp/blob/981ce66b4183b13c1a3b5907e04a8969c8c42034/samples/cellzone-merged-end-fill.hwpx",
+      "upstreamSaveReport": {
+        "commit": "e9e4fcb0a15077dc6f230eeac606492f8648eb73",
+        "url": "https://github.com/edwardkim/rhwp/commit/e9e4fcb0a15077dc6f230eeac606492f8648eb73",
+        "summary": "Upstream commit explicitly identifies the specimen as Hangul 2024 saved, A4, filler text. This is upstream reporting, not first-hand observation."
+      }
+    },
+    {
+      "repository": "apache/poi",
+      "commit": "2915fbea02307270f9137d678ffaa79343f97f18",
+      "sourcePath": "test-data/slideshow/themes.pptx",
+      "url": "https://raw.githubusercontent.com/apache/poi/2915fbea02307270f9137d678ffaa79343f97f18/test-data/slideshow/themes.pptx",
+      "bytes": 322325,
+      "sha256": "3ea86e4ee84a8bca6b99fe3a9f2a9a9186c0655df28ff92a2d02da24926c64ba",
+      "metadata": {
+        "Application": "Microsoft Office PowerPoint",
+        "Slides": "10",
+        "AppVersion": "14.0000"
+      },
+      "aggregateXmlBytes": 745446,
+      "license": {
+        "spdx": "Apache-2.0",
+        "url": "https://raw.githubusercontent.com/apache/poi/2915fbea02307270f9137d678ffaa79343f97f18/legal/LICENSE",
+        "sha256": "6e7c918e5a49f677c1b85a9eb2d035cd85c217fc42af6b4a336964a434001a9c",
+        "scope": "Repository license; no claim to have observed authoring application save.",
+        "bytes": 14416
+      },
+      "provenanceLevel": "package authoring-app metadata only; save process not observed",
+      "relativeSizeRole": "10 original slide IDs, 745446 aggregate XML bytes within the unchanged 1MiB policy; not representative of all large company presentations",
+      "id": "powerpoint-themes",
+      "format": "pptx",
+      "expectedStatus": "ready",
+      "expectedDetectionStatus": "pptx",
+      "expected": {
+        "kinds": [
+          "slide",
+          "slide",
+          "slide",
+          "slide",
+          "slide",
+          "slide",
+          "slide",
+          "slide",
+          "slide",
+          "slide",
+          "slide",
+          "slide",
+          "slide",
+          "slide",
+          "slide",
+          "slide",
+          "slide",
+          "slide",
+          "slide",
+          "slide",
+          "slide",
+          "slide"
+        ],
+        "textLengths": [
+          21, 11, 21, 11, 18, 45, 36, 12, 28, 21, 58, 11, 53, 21, 40, 40, 20, 59, 17, 33, 11, 31
+        ],
+        "cellLengths": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "contentDigest": "c8fea90e5642692d9f058ccc25fa5a636972483df66b77b392859e8cf28138da"
+      },
+      "oracleBasis": "One-off independent Python standard-library source XML inventory; static ordered kind/text/cells-or-null SHA256 and UTF-16 lengths. NFC and CR-to-LF body contract, no trimming or whitespace collapse. No product parser imports or execution. No visual/layout fidelity claim.",
+      "sourceStructureUrl": "https://github.com/apache/poi/blob/2915fbea02307270f9137d678ffaa79343f97f18/test-data/slideshow/themes.pptx"
     }
   ],
   "legalDocuments": [
@@ -218,14 +352,16 @@
       "sha256": "a89ff8b670bcacd3e98ebee64979e0569181c7942e9ad795f4222b25e5637a61"
     }
   ],
-  "totalDownloadBytes": 204401,
+  "totalDownloadBytes": 558186,
   "validation": {
-    "fixtureCount": 5,
+    "fixtureCount": 7,
+    "acceptedFixtures": 6,
+    "activeContentRejectionFixtures": 1,
     "allInputsUnder5MiB": true,
     "allAggregateXmlUnder1MiB": true,
     "nestedTables": 0,
     "specialTextTags": 0,
-    "excludedFootnoteParagraphs": 1,
+    "excludedFootnoteParagraphs": 2,
     "sourceFilesCommitted": false,
     "licenseAndNoticeBodiesCommitted": false
   }

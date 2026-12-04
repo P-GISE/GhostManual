@@ -63,15 +63,18 @@ const manifestSchema = z.object({
           .max(5 * 1024 ** 2),
         sha256: hex,
         expectedStatus: z.enum(["ready", "limited", "rejected"]),
+        expectedDetectionStatus: z.enum(["docx", "hwpx", "pptx", "rejected"]),
         expected: summarySchema.nullable(),
       }),
     )
-    .length(5),
+    .length(7),
 });
 const manifest = manifestSchema.parse(
   JSON.parse(readFileSync("tests/fixtures/documents/real/manifest.json", "utf8")),
 );
 assert.equal(new Set(manifest.rows.map((row) => row.id)).size, manifest.rows.length);
+assert.equal(manifest.rows.filter((row) => row.expectedStatus === "ready").length, 6);
+assert.equal(manifest.rows.filter((row) => row.expectedStatus === "rejected").length, 1);
 assert.equal(
   new Set(manifest.legalDocuments.map((row) => row.id)).size,
   manifest.legalDocuments.length,
@@ -239,7 +242,7 @@ try {
           measurement = resultSchema.parse(JSON.parse(result.stdout.trim()));
           assert.equal(
             measurement.status,
-            profile.mode === "detect" ? fixture.format : fixture.expectedStatus,
+            profile.mode === "detect" ? fixture.expectedDetectionStatus : fixture.expectedStatus,
             "real fixture status changed",
           );
           assert.equal(measurement.cgroupMemoryMax, String(profile.memoryMiB * 1024 ** 2));
@@ -282,6 +285,7 @@ try {
         bytes: fixture.bytes,
         sha256: fixture.sha256,
         expectedStatus: fixture.expectedStatus,
+        expectedDetectionStatus: fixture.expectedDetectionStatus,
         state: inspectedState?.State ?? null,
         measurement,
         watchdog,
@@ -301,7 +305,7 @@ try {
       {
         version: 1,
         image,
-        expectedCases: 10,
+        expectedCases: 14,
         limits: {
           caseWatchdogMs: 45_000,
           overallWatchdogMs: 300_000,
@@ -310,7 +314,7 @@ try {
         },
         limitations: [
           "Public packages with authoring-app metadata; save process not independently observed.",
-          "Small actual-format fixtures, not representative large company documents or exhaustive visual/layout fidelity.",
+          "Small and relatively larger original packages; not representative company documents or exhaustive visual/layout fidelity.",
           "Ordered kind/text/cells digest and length oracle come from independent source XML inventory; visual/layout fidelity remains outside scope.",
           "Parser-only diagnostic; no Next.js baseline, concurrent users, production extraction or SLA proof.",
         ],
@@ -325,7 +329,7 @@ try {
 }
 assert.equal(failure, null, "real fixture probe failed; see summary");
 assert.equal(verifiedLegalDocuments.length, 4, "legal documents missing");
-assert.equal(rows.length, 10, "real fixture probe did not complete");
+assert.equal(rows.length, 14, "real fixture probe did not complete");
 assert(
   rows.every(
     (row) =>

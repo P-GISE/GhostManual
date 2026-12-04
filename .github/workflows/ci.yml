@@ -142,6 +142,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Verify bounded dependency retries offline
+        run: python3 -I -B -m unittest discover -s services/document-extractor/tests -p test_prepare.py -v
       - name: Prepare pinned OCR dependencies
         run: python3 -B services/document-extractor/prepare.py
       - name: Build isolated OCR test image
