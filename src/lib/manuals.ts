@@ -126,7 +126,7 @@ export async function saveDraft(
       [sourceRevisionId, ctx.workspaceId],
     );
     const raw = sourceRows.rows[0];
-    if (!raw) throw new AppError("not_found", 404, "자료를 찾을 수 없습니다.");
+    if (!raw) throw new AppError("not_found", 404, "업무를 찾을 수 없습니다.");
     const source = z
       .object({
         sourceId: SourceIdSchema,

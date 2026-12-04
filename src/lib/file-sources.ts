@@ -187,7 +187,7 @@ export async function fileRevisionInTransaction(
 ): Promise<FileRevisionView> {
   const { text: _text, kind, fileType, ...base } = await sourceInTransaction(db, ctx, id, revision);
   if (kind !== "file" || !fileType)
-    throw new AppError("not_found", 404, "자료를 찾을 수 없습니다.");
+    throw new AppError("not_found", 404, "업무를 찾을 수 없습니다.");
   const file = await db.query<Record<string, unknown>>(
     'SELECT file_name AS name,size_bytes AS "sizeBytes",compare_status AS status,ai_summary AS "aiSummary" FROM source_files WHERE revision_id=$1',
     [base.revisionId],
@@ -587,7 +587,7 @@ export async function fileContent(ctx: SessionContext, id: string, revision: num
       [view.revisionId],
     );
     const content = file.rows[0]?.content;
-    if (!content) throw new AppError("not_found", 404, "자료를 찾을 수 없습니다.");
+    if (!content) throw new AppError("not_found", 404, "업무를 찾을 수 없습니다.");
     return { fileName: view.file.name, bytes: new Uint8Array(content), fileType: view.fileType };
   });
 }

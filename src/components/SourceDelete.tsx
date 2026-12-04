@@ -12,9 +12,10 @@ export function SourceDelete({
 }) {
   return (
     <>
-      <h2>원본 삭제</h2>
+      <h2>업무 삭제</h2>
       <p className="help">
-        이 원본과 연결된 매뉴얼, 공유 링크와 질문 기록을 영구 삭제합니다. 다른 원본은 유지됩니다.
+        이 업무의 원본·버전 기록과 연결된 매뉴얼, 공유 링크, 질문 기록을 영구 삭제합니다. 다른
+        업무는 유지됩니다.
       </p>
       <label>
         <input
@@ -23,7 +24,7 @@ export function SourceDelete({
           disabled={disabled}
           onChange={(event) => onConfirm(event.target.checked)}
         />
-        원본과 연결된 매뉴얼·공유·질문 기록의 영구 삭제를 확인했습니다.
+        이 업무와 연결된 매뉴얼·공유·질문 기록의 영구 삭제를 확인했습니다.
       </label>
       <button
         type="button"
@@ -31,7 +32,7 @@ export function SourceDelete({
         disabled={disabled || !confirmed}
         onClick={onDelete}
       >
-        이 원본 삭제
+        이 업무 삭제
       </button>
     </>
   );

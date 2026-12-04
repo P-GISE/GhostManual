@@ -87,7 +87,7 @@ export async function sourceInTransaction(
     `SELECT s.id,r.id AS "revisionId",r.revision,r.title,r.text,r.created_at AS "createdAt",s.kind,s.file_type AS "fileType",r.uploaded_by_name AS "uploadedByName",r.uploaded_by_department AS "uploadedByDepartment",s.created_by AS "createdBy",(SELECT first.uploaded_by_name FROM source_revisions first WHERE first.source_id=s.id AND first.revision=1) AS "firstUploader" FROM sources s JOIN source_revisions r ON r.source_id=s.id AND r.revision=COALESCE($3,s.revision) WHERE s.id=$1 AND s.workspace_id=$2 AND ($4::uuid IS NULL OR EXISTS(SELECT 1 FROM manuals m WHERE m.id=$4 AND m.source_id=s.id AND m.published_version IS NOT NULL AND m.needs_review=false AND EXISTS(SELECT 1 FROM manual_versions mv WHERE mv.manual_id=m.id AND mv.version=m.published_version AND mv.source_revision_id=r.id)))`,
     [id, ctx.workspaceId, revision ?? null, ctx.manualId],
   );
-  if (!found.rows[0]) throw new AppError("not_found", 404, "자료를 찾을 수 없습니다.");
+  if (!found.rows[0]) throw new AppError("not_found", 404, "업무를 찾을 수 없습니다.");
   const { createdBy, firstUploader, ...row } = found.rows[0];
   const source = SourceViewSchema.parse({
     ...row,
@@ -101,7 +101,7 @@ export async function sourceInTransaction(
     );
     source.extraction = SourceViewSchema.shape.extraction.parse(state.rows[0]);
     if (ctx.role === "reader" && !["ready", "limited"].includes(source.extraction?.status ?? ""))
-      throw new AppError("not_found", 404, "자료를 찾을 수 없습니다.");
+      throw new AppError("not_found", 404, "업무를 찾을 수 없습니다.");
   }
   return source;
 }

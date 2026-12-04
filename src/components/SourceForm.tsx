@@ -289,11 +289,13 @@ export function SourceForm() {
             {error}
           </p>
         )}
-        <div className="actions">
-          <button type="submit" disabled={busy}>
-            {busy ? "등록하고 있습니다…" : "업무 등록"}
-          </button>
-        </div>
+        {!(similar && file) && (
+          <div className="actions">
+            <button type="submit" disabled={busy}>
+              {busy ? "등록하고 있습니다…" : "업무 등록"}
+            </button>
+          </div>
+        )}
       </form>
     </section>
   );

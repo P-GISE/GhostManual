@@ -27,7 +27,7 @@ export async function deleteSource(owner: SessionContext, id: string): Promise<v
       "SELECT created_by FROM sources WHERE id=$1 AND workspace_id=$2 FOR UPDATE",
       [id, owner.workspaceId],
     );
-    if (!found.rows[0]) throw new AppError("not_found", 404, "자료를 찾을 수 없습니다.");
+    if (!found.rows[0]) throw new AppError("not_found", 404, "업무를 찾을 수 없습니다.");
     if (teamRole === "member" && found.rows[0].created_by !== owner.userId)
       throw new AppError("forbidden", 403, "올린 사람과 팀 관리자만 이 업무를 삭제할 수 있습니다.");
     await db.query(

@@ -101,7 +101,19 @@ export function ManualDetail({
     }
   }
 
-  if (!manual) return <p role="status">{error || "매뉴얼을 불러오고 있습니다."}</p>;
+  if (!manual)
+    return error ? (
+      <>
+        <p className="error" role="alert">
+          {error}
+        </p>
+        <p>
+          <Link href="/library">내 문서함으로</Link>
+        </p>
+      </>
+    ) : (
+      <p role="status">매뉴얼을 불러오고 있습니다.</p>
+    );
   const content = reader ? manual.published?.content : manual.draft;
   if (!content)
     return (
@@ -113,6 +125,8 @@ export function ManualDetail({
   // 작성자에게도 게시 여부를 보인다. 게시 뒤 초안을 고쳤으면 미게시 변경이다.
   const sameAsPublished =
     !!published && JSON.stringify(published.content) === JSON.stringify(content);
+  // 게시본과 같고 원본도 그대로면 검수 칸을 다시 보이지 않는다.
+  const upToDate = sameAsPublished && !manual.needsReview;
   const sourceBlocked =
     !reader &&
     (!source || (!!source.extraction && !["ready", "limited"].includes(source.extraction.status)));
@@ -196,61 +210,66 @@ export function ManualDetail({
               <section className="panel">
                 <h2>수정과 검수</h2>
                 <p className="help">
-                  초안을 {manual.draftRevision}번 저장했습니다. 초안을 확인한 뒤 검수 버전을
-                  게시하세요.
+                  {upToDate
+                    ? `게시된 버전 ${manual.publishedVersion}과 같은 내용입니다. 고칠 것이 있으면 초안을 수정한 뒤 다시 게시하세요.`
+                    : `초안을 ${manual.draftRevision}번 저장했습니다. 초안을 확인한 뒤 검수 버전을 게시하세요.`}
                 </p>
                 <Link href={`/manuals/${id}/edit`}>초안 수정</Link>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={confirmed}
-                    onChange={(e) => setConfirmed(e.target.checked)}
-                  />
-                  원본과 업무 내용을 확인했습니다.
-                </label>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={unknowns}
-                    onChange={(e) => setUnknowns(e.target.checked)}
-                  />
-                  미확인 항목이 남아 있음을 확인했습니다.
-                </label>
-                {sourceBlocked && (
-                  <p className="notice" role="status">
-                    원본 확인이 완료되기 전에는 게시할 수 없습니다.
-                  </p>
+                {!upToDate && (
+                  <>
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={confirmed}
+                        onChange={(e) => setConfirmed(e.target.checked)}
+                      />
+                      원본과 업무 내용을 확인했습니다.
+                    </label>
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={unknowns}
+                        onChange={(e) => setUnknowns(e.target.checked)}
+                      />
+                      미확인 항목이 남아 있음을 확인했습니다.
+                    </label>
+                    {sourceBlocked && (
+                      <p className="notice" role="status">
+                        원본 확인이 완료되기 전에는 게시할 수 없습니다.
+                      </p>
+                    )}
+                    {limitedSource && (
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={limitedAcknowledged}
+                          onChange={(e) => setLimitedAcknowledged(e.target.checked)}
+                        />
+                        내용 비교가 제한돼 원본을 직접 확인했습니다.
+                      </label>
+                    )}
+                    {missing.length > 0 && (
+                      <p className="notice" role="status">
+                        비어 있는 항목: {missing.map((section) => section.name).join(", ")}. 초안
+                        수정에서 채운 뒤 게시하세요.
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      disabled={
+                        busy ||
+                        missing.length > 0 ||
+                        sourceBlocked ||
+                        (limitedSource && !limitedAcknowledged) ||
+                        !confirmed ||
+                        (content.unknowns.length > 0 && !unknowns)
+                      }
+                      onClick={publish}
+                    >
+                      검수 완료·버전 게시
+                    </button>
+                  </>
                 )}
-                {limitedSource && (
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={limitedAcknowledged}
-                      onChange={(e) => setLimitedAcknowledged(e.target.checked)}
-                    />
-                    내용 비교가 제한돼 원본을 직접 확인했습니다.
-                  </label>
-                )}
-                {missing.length > 0 && (
-                  <p className="notice" role="status">
-                    비어 있는 항목: {missing.map((section) => section.name).join(", ")}. 초안
-                    수정에서 채운 뒤 게시하세요.
-                  </p>
-                )}
-                <button
-                  type="button"
-                  disabled={
-                    busy ||
-                    missing.length > 0 ||
-                    sourceBlocked ||
-                    (limitedSource && !limitedAcknowledged) ||
-                    !confirmed ||
-                    (content.unknowns.length > 0 && !unknowns)
-                  }
-                  onClick={publish}
-                >
-                  검수 완료·버전 게시
-                </button>
                 <h2>후임자에게 공유</h2>
                 <fieldset className="sharing">
                   <legend>공유 설정</legend>

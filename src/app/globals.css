@@ -731,8 +731,10 @@ select {
   color: var(--ink);
   border: 1px solid var(--border);
 }
-.version-item:hover {
+/* 일반 단추의 짙은 hover 색이 덮지 않게 한다. */
+button.version-item:hover:not(:disabled) {
   background: var(--tint);
+  border-color: #a5b7a9;
 }
 .version-item[aria-current="true"] {
   border: 2px solid var(--accent);
@@ -794,6 +796,10 @@ select {
   border: 1px solid var(--border);
   border-radius: 6px;
   margin-top: 12px;
+}
+.table-scroll.capped {
+  max-height: 420px;
+  overflow-y: auto;
 }
 .table-scroll table {
   border-collapse: collapse;
