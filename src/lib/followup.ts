@@ -10,6 +10,14 @@ import {
   type QuestionView,
   questionColumns,
 } from "./file-sources.ts";
+import {
+  completeFollowup,
+  dispatchFollowup,
+  type FollowupTicket,
+  interruptFollowup,
+  legacyFollowupAllowed,
+  reserveFollowup,
+} from "./followup-reservations.ts";
 import { reserveFollowupAi } from "./operations.ts";
 import { assertSession } from "./session.ts";
 import { sourceInTransaction } from "./sources.ts";
@@ -99,7 +107,41 @@ async function decide(ctx: SessionContext, view: FileRevisionView, question: Que
     // AI를 쓸 수 없거나 실패하면 "판단하지 않음"으로 남긴다. 답을 다시 저장하면 그때 한 번 더 본다.
   }
 }
-// shortcut: 진행 중인 판단을 프로세스 메모리로만 묶는다. 앱을 여러 대로 늘리면 같은 질문에 AI가 두 번 불릴 수 있다(저장은 한 번만 된다). 그때 DB 예약으로 바꾼다.
+async function decideReserved(
+  ctx: SessionContext,
+  id: string,
+  revision: number,
+  questionId: string,
+) {
+  let ticket: FollowupTicket | null = null;
+  try {
+    ticket = await reserveFollowup(ctx, id, revision, questionId, followupPrompt);
+    if (!ticket || !(await dispatchFollowup(ctx, ticket))) return;
+    const question = followupQuestion(
+      await generate(
+        outputSchema,
+        "followup_question",
+        ticket.payload,
+        15000,
+        1000,
+        instructions + prompt,
+        "low",
+      ),
+    );
+    await completeFollowup(ctx, ticket, question);
+  } catch {
+    if (ticket) {
+      try {
+        await interruptFollowup(ticket);
+      } catch {
+        console.warn(JSON.stringify({ event: "followup_reservation", code: "state_write_failed" }));
+      }
+    }
+    console.warn(JSON.stringify({ event: "followup_reservation", code: "unjudged" }));
+  }
+}
+// shortcut: DB013-only·예약 flag OFF의 단일 앱 호환 경로만 메모리로 묶는다. 다중 앱 중복 호출은 막지 못한다.
+// DB015에서는 flag ON의 DB 예약 경로를 사용하고, flag OFF의 새 판단은 차단한다.
 const running = new Map<string, Promise<void>>();
 
 // 답이 부족하면 후속 질문 하나를 만든다. 판단할 수 없으면 followupChecked가 false인 채로 돌려준다.
@@ -112,6 +154,11 @@ export async function judgeFollowup(
   const { view, question } = await read(ctx, id, revision, questionId);
   if (question.followupChecked || question.answer === null || process.env["AI_ENABLED"] !== "true")
     return question;
+  if (process.env["AI_FOLLOWUP_RESERVATIONS"] === "true") {
+    await decideReserved(ctx, id, revision, questionId);
+    return (await read(ctx, id, revision, questionId)).question;
+  }
+  if (!(await legacyFollowupAllowed())) return question;
   let task = running.get(questionId);
   if (!task) {
     task = decide(ctx, view, question).finally(() => running.delete(questionId));

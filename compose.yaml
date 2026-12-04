@@ -12,6 +12,7 @@ services:
       TRUST_CLOUDFLARE: "true"
       IP_HASH_SECRET: ${IP_HASH_SECRET:?Set random hashing secret}
       AI_ENABLED: ${AI_ENABLED:-false}
+      AI_FOLLOWUP_RESERVATIONS: ${AI_FOLLOWUP_RESERVATIONS:-false}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-5-5}
       AI_DAILY_LIMIT: ${AI_DAILY_LIMIT:-100}

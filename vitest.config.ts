@@ -5,6 +5,8 @@ const compatibility = process.env["DATABASE_URL"] ? new URL(process.env["DATABAS
 if (compatibility)
   compatibility.pathname = "/gm_lead_" + randomUUID().replaceAll("-", "") + "_test";
 const compatibilityFiles = [
+  "tests/integration/author-followup.test.ts",
+  "tests/integration/followup-reservation-compat.test.ts",
   "tests/integration/team-lead-backend.test.ts",
   "tests/integration/team-lead-expand.test.ts",
   "tests/integration/overview-compat.test.ts",
@@ -29,7 +31,7 @@ export default defineConfig({
       {
         test: {
           name: "integration-013",
-          include: [...compatibilityFiles, "tests/integration/author-followup.test.ts"],
+          include: compatibilityFiles,
           globalSetup: ["./tests/setup-lead-compat.ts"],
           env: compatibility
             ? {
