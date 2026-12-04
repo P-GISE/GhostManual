@@ -166,7 +166,7 @@ try {
         );
         assert.notEqual(blockDigest(changed), originalDigest, "changed text must fail oracle");
         const lostCell = large.expectedBlocks.map((block, index) =>
-          index === 9 ? { ...block, cells: block.cells?.slice(1) } : block,
+          index === 9 && block.cells ? { ...block, cells: block.cells.slice(1) } : block,
         );
         assert.notEqual(blockDigest(lostCell), originalDigest, "missing cell must fail oracle");
       }
