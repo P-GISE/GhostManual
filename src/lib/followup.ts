@@ -140,7 +140,8 @@ async function decideReserved(
     console.warn(JSON.stringify({ event: "followup_reservation", code: "unjudged" }));
   }
 }
-// shortcut: 진행 중인 판단을 프로세스 메모리로만 묶는다. 앱을 여러 대로 늘리면 같은 질문에 AI가 두 번 불릴 수 있다(저장은 한 번만 된다). 그때 DB 예약으로 바꾼다.
+// shortcut: DB013-only·예약 flag OFF의 단일 앱 호환 경로만 메모리로 묶는다. 다중 앱 중복 호출은 막지 못한다.
+// DB015에서는 flag ON의 DB 예약 경로를 사용하고, flag OFF의 새 판단은 차단한다.
 const running = new Map<string, Promise<void>>();
 
 // 답이 부족하면 후속 질문 하나를 만든다. 판단할 수 없으면 followupChecked가 false인 채로 돌려준다.
