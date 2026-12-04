@@ -5,7 +5,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { z } from "zod";
-import { docx, hwpx, pack, pptx } from "../fixtures/documents/native/build.ts";
+import { docx, hwpx, largeNative, pack, pptx } from "../fixtures/documents/native/build.ts";
 
 assert.equal(process.env["GITHUB_ACTIONS"], "true", "probe runs only on GitHub Actions");
 assert.equal(process.platform, "linux");
@@ -33,7 +33,10 @@ const docxDiagnostics = [
 type Scenario =
   | (typeof scenarios)[number]
   | (typeof docxDiagnostics)[number]["name"]
-  | "accepted-package-boundary";
+  | "accepted-package-boundary"
+  | "content-2000"
+  | "content-5000"
+  | "content-5001";
 const batches: readonly {
   readonly format: (typeof formats)[number];
   readonly scenarios: readonly Scenario[];
@@ -41,16 +44,24 @@ const batches: readonly {
   ...formats.map((format) => ({ format, scenarios })),
   { format: "docx", scenarios: docxDiagnostics.map((sample) => sample.name) },
   ...formats.map((format) => ({ format, scenarios: ["accepted-package-boundary"] as const })),
+  ...(["hwpx", "pptx"] as const).map((format) => ({
+    format,
+    scenarios: ["content-2000", "content-5000", "content-5001"] as const,
+  })),
 ];
 const expectedCases = batches.reduce(
   (sum, batch) => sum + batch.scenarios.length * profiles.length,
   0,
 );
-assert.equal(expectedCases, 46);
+assert.equal(expectedCases, 58);
 const childResult = z.object({
   status: z.string(),
   blocks: z.number().int().nonnegative(),
   markerFound: z.boolean().nullable(),
+  snapshotDigest: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .nullable(),
   elapsedMs: z.number().nonnegative(),
   maxRssKiB: z.number().int().positive(),
   cgroupMemoryMax: z.string().nullable(),
@@ -73,7 +84,9 @@ type Row = {
   readonly startTags: number;
   readonly maxPartTags: number;
   readonly sha256: string;
-  readonly expectedStatus: "accepted" | "rejected";
+  readonly expectedStatus: "accepted" | "rejected" | "limited";
+  readonly expectedBlocks: number | null;
+  readonly expectedSnapshotDigest: string | null;
   readonly rejectionReasons: readonly string[];
   readonly state: unknown;
   readonly measurement: z.infer<typeof childResult> | null;
@@ -108,6 +121,15 @@ function tagCount(text: string): number {
   for (const _tag of text.matchAll(/<(?![!?/])/g)) count++;
   return count;
 }
+function blockDigest(blocks: ReturnType<typeof largeNative>["expectedBlocks"]): string {
+  return createHash("sha256")
+    .update(
+      JSON.stringify(
+        blocks.map((block) => [block.kind, block.path, block.text, block.cells ?? null]),
+      ),
+    )
+    .digest("hex");
+}
 try {
   for (const batch of batches) {
     const format = batch.format;
@@ -116,7 +138,38 @@ try {
         for (const profile of profiles) skipped.push(`${format}/${scenario}/${profile.name}`);
         continue;
       }
-      const parts: Record<string, string> = { docx, hwpx, pptx }[format]();
+      const contentCount = scenario.startsWith("content-") ? Number(scenario.slice(8)) : null;
+      const large =
+        contentCount !== null && format !== "docx" ? largeNative(format, contentCount) : null;
+      const parts: Record<string, string> = large?.parts ?? { docx, hwpx, pptx }[format]();
+      const expectedBlocks = large
+        ? contentCount === 5001
+          ? 0
+          : large.expectedBlocks.length
+        : null;
+      const expectedSnapshotDigest =
+        large && contentCount !== 5001 ? blockDigest(large.expectedBlocks) : null;
+      if (large) {
+        const originalDigest = blockDigest(large.expectedBlocks);
+        assert.notEqual(
+          blockDigest(large.expectedBlocks.slice(1)),
+          originalDigest,
+          "missing block must fail oracle",
+        );
+        assert.notEqual(
+          blockDigest([...large.expectedBlocks].reverse()),
+          originalDigest,
+          "reordering must fail oracle",
+        );
+        const changed = large.expectedBlocks.map((block, index) =>
+          index === 0 ? { ...block, text: block.text + "오류" } : block,
+        );
+        assert.notEqual(blockDigest(changed), originalDigest, "changed text must fail oracle");
+        const lostCell = large.expectedBlocks.map((block, index) =>
+          index === 9 ? { ...block, cells: block.cells?.slice(1) } : block,
+        );
+        assert.notEqual(blockDigest(lostCell), originalDigest, "missing cell must fail oracle");
+      }
       if (scenario === "expanded-text") {
         const text = `<padding>${"x".repeat(10 * MiB - 4096)}</padding>`;
         parts["customXml/large1.xml"] = text;
@@ -205,11 +258,16 @@ try {
         ...(startTags > 100_000 ? ["package-opening-tokens"] : []),
         ...(maxXmlPartBytes > 10 * MiB ? ["xml-part-bytes"] : []),
       ];
-      const expectedStatus = rejectionReasons.length > 0 ? "rejected" : "accepted";
+      const readExpectedStatus =
+        rejectionReasons.length > 0 ? "rejected" : contentCount === 5001 ? "limited" : "accepted";
       const input = join(directory, `${format}-${scenario}.zip`);
       writeFileSync(input, bytes, { mode: 0o444 });
       const sha256 = createHash("sha256").update(bytes).digest("hex");
       for (const profile of profiles) {
+        const expectedStatus =
+          profile.mode === "detect" && readExpectedStatus === "limited"
+            ? "accepted"
+            : readExpectedStatus;
         const remaining = deadline - Date.now();
         if (remaining <= 0) {
           skipped.push(`${format}/${scenario}/${profile.name}`);
@@ -291,9 +349,18 @@ try {
               ? measurement.status === format
               : measurement.status === "ready" &&
                 measurement.blocks > 0 &&
-                measurement.markerFound);
+                measurement.markerFound &&
+                (expectedBlocks === null || measurement.blocks === expectedBlocks) &&
+                (expectedSnapshotDigest === null ||
+                  measurement.snapshotDigest === expectedSnapshotDigest));
           const expected =
-            expectedStatus === "rejected" ? measurement?.status === "rejected" : accepted;
+            expectedStatus === "rejected"
+              ? measurement?.status === "rejected"
+              : expectedStatus === "limited" && profile.mode === "read"
+                ? measurement?.status === "limited" &&
+                  measurement.blocks === 0 &&
+                  measurement.snapshotDigest === null
+                : accepted;
           outcome = !state
             ? "runner-error"
             : watchdog
@@ -333,6 +400,8 @@ try {
           maxPartTags,
           sha256,
           expectedStatus,
+          expectedBlocks,
+          expectedSnapshotDigest,
           rejectionReasons,
           state: state?.State ?? null,
           measurement,
