@@ -188,18 +188,6 @@ export function LoginForm({
       setBusy(false);
     }
   }
-  // 이미 로그인한 사람에게는 로그인 폼을 다시 보이지 않는다.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 화면을 열 때 한 번만 확인한다.
-  useEffect(() => {
-    http
-      .get("/api/session", { cache: "no-store" })
-      .json<{ role?: string; termsRequired?: boolean }>()
-      .then((session) => {
-        if (session.role === "owner" && mounted.current)
-          router.replace(session.termsRequired ? withNext("/welcome", next) : next);
-      })
-      .catch(() => {});
-  }, []);
   async function submit(event: FormEvent) {
     event.preventDefault();
     reset();
