@@ -451,7 +451,7 @@ export function Hub() {
         </p>
       )}
       {switching && <p role="status">문서함을 전환하고 있습니다.</p>}
-      {failed && !signedOut && <RequestDiagnostics />}
+      {failed && <RequestDiagnostics />}
       {signedOut && (
         <>
           <p className="help">
