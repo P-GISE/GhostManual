@@ -84,6 +84,16 @@ jobs:
             "ghostmanual:${{ github.sha }}" node /entry.mjs --once
       - name: Measure native document parsing within production resource profiles
         run: node tests/performance/measure-native-documents.ts ghostmanual:${{ github.sha }}
+      - name: Verify editor-saved DOCX HWPX PPTX originals
+        run: node tests/performance/measure-real-documents.ts ghostmanual:${{ github.sha }}
+      - name: Retain editor-saved document verification summary only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: real-document-probe-${{ github.run_id }}-${{ github.run_attempt }}
+          path: real-document-probe.json
+          if-no-files-found: warn
+          retention-days: 7
       - name: Retain native parser measurement summary only
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -132,10 +142,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Verify bounded dependency retries offline
+        run: python3 -I -B -m unittest discover -s services/document-extractor/tests -p test_prepare.py -v
       - name: Prepare pinned OCR dependencies
         run: python3 -B services/document-extractor/prepare.py
       - name: Build isolated OCR test image
-        run: docker build --network none -t ghostmanual-ocr-test:${{ github.sha }} services/document-extractor
+        run: docker build --network none --label org.opencontainers.image.revision=${{ github.sha }} -t ghostmanual-ocr-test:${{ github.sha }} services/document-extractor
       - name: Compare Korean OCR with synthetic originals
         run: |
           set -euo pipefail
@@ -157,6 +169,56 @@ jobs:
             "ghostmanual-ocr-test:${{ github.sha }}" \
             python3 -B -m unittest discover -s /service/tests -p test_ocr_quality.py -v \
             2>&1 | tee ocr-quality-evidence/test.log
+      - name: Export verified OCR deployment image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/ghostmanual-mvp'
+        env:
+          VERIFIED_SHA: ${{ github.sha }}
+          VERIFIED_RUN: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p verified-ocr-image
+          docker save "ghostmanual-ocr-test:${VERIFIED_SHA}" | gzip -n > verified-ocr-image/ghostmanual-ocr-image.tar.gz
+          python3 - <<'PY'
+          import hashlib, json, os, re, subprocess, tarfile
+          from pathlib import Path
+          sha=os.environ['VERIFIED_SHA']
+          assert re.fullmatch('[0-9a-f]{40}',sha)
+          image=json.loads(subprocess.check_output(['docker','image','inspect','ghostmanual-ocr-test:'+sha]))[0]
+          assert image['Architecture']=='amd64' and image['Os']=='linux'
+          assert image['Config']['Labels']['org.opencontainers.image.revision']==sha
+          archive=Path('verified-ocr-image/ghostmanual-ocr-image.tar.gz')
+          assert 0<archive.stat().st_size<1024**3
+          with archive.open('rb') as stream: digest=hashlib.file_digest(stream,'sha256').hexdigest()
+          with tarfile.open(archive,'r:gz') as saved:
+              manifests=json.load(saved.extractfile('manifest.json'))
+              assert len(manifests)==1
+              manifest=manifests[0]
+              member=saved.getmember(manifest['Config'])
+              assert member.isfile() and 0<member.size<1024**2
+              config_bytes=saved.extractfile(member).read()
+              assert 'sha256:'+hashlib.sha256(config_bytes).hexdigest()==image['Id']
+              config=json.loads(config_bytes)
+              assert config['rootfs']['diff_ids']==image['RootFS']['Layers']
+              assert config['config']['Labels']['org.opencontainers.image.revision']==sha
+              assert config['architecture']=='amd64' and config['os']=='linux'
+              assert len(manifest['Layers'])==len(image['RootFS']['Layers'])
+              assert all(saved.getmember(layer).isfile() and saved.getmember(layer).size>0 for layer in manifest['Layers'])
+          result={'sha':sha,'run_id':int(os.environ['VERIFIED_RUN']),'image':image['Id'],
+                  'archive_sha256':digest,'archive_bytes':archive.stat().st_size,
+                  'architecture':image['Architecture'],'os':image['Os'],'user':image['Config']['User'],
+                  'cmd':image['Config']['Cmd'],'entrypoint':image['Config']['Entrypoint'],
+                  'rootfs_layers':image['RootFS']['Layers']}
+          Path('verified-ocr-image/manifest.json').write_text(json.dumps(result,indent=2)+'\n')
+          PY
+      - name: Retain verified OCR deployment image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/ghostmanual-mvp'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ghostmanual-ocr-image-${{ github.sha }}
+          path: verified-ocr-image/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
       - name: Retain synthetic OCR comparison evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
