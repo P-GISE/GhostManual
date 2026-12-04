@@ -25,13 +25,16 @@ def extract(path):
 
 
 def make_layouts(directory):
-    classpath = ":".join(str(jar) for folder in ("/opt/tika/lib", "/opt/tika")
+    classpath = "/opt/parser:" + ":".join(str(jar) for folder in ("/opt/tika/lib", "/opt/tika")
                          for jar in sorted(Path(folder).glob("*.jar")))
     subprocess.run(
         PARSER[:4] + ["-jar", "/opt/compiler/ecj.jar", "-17", "-encoding", "UTF-8", "-cp", classpath,
-                      "-d", directory, str(Path(__file__).with_name("Layout.java"))],
+                      "-d", directory, str(Path(__file__).with_name("Layout.java")),
+                      str(Path(__file__).with_name("TestLayout.java"))],
         timeout=120, check=True,
     )
+    subprocess.run(PARSER[:-1] + [directory + ":" + PARSER[-1], "TestLayout"],
+                   timeout=30, check=True)
     subprocess.run(PARSER[:-1] + [directory + ":" + PARSER[-1], "Layout", directory],
                    timeout=120, check=True)
 

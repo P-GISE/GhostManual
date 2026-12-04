@@ -152,38 +152,100 @@ public final class Parser {
     int inkWidth=right-left+1,inkHeight=bottom-top+1;
     List<Integer> vertical=rules(columns,left,right,inkHeight);
     List<Integer> horizontal=rules(rows,top,bottom,inkWidth);
-    // shortcut: detect fully ruled grids only, extend when merged or borderless cells are supported.
-    if(vertical.size()>=3 && horizontal.size()>=3 && (vertical.size()-1)*(horizontal.size()-1)<=16
-        && vertical.get(0)-left<=8 && right-vertical.get(vertical.size()-1)<=8
-        && horizontal.get(0)-top<=8 && bottom-horizontal.get(horizontal.size()-1)<=8
-        && spaced(vertical) && spaced(horizontal)){
-      StringJoiner table=new StringJoiner("\n","","\n");
-      for(int row=1;row<horizontal.size();row++){
-        StringJoiner cells=new StringJoiner("\t");
-        for(int col=1;col<vertical.size();col++){
-          cells.add(ocrCell(page,vertical.get(col-1)+5,horizontal.get(row-1)+5,
-              vertical.get(col)-5,horizontal.get(row)-5));
-        }
-        table.add(cells.toString());
-      }
-      return table.toString();
+    List<List<int[]>> table=ruledCells(page,left,top,right,bottom,vertical,horizontal);
+    if(!table.isEmpty())return ocrRows(page,table);
+    List<int[]> regions=columnRegions(columns,left,right);
+    if(regions.size()==2){
+      table=borderlessCells(page,regions,top,bottom+1);
+      if(!table.isEmpty())return ocrRows(page,table);
     }
-    int gutterStart=-1,gutterEnd=-1;
-    for(int x=left+1;x<right;x++){
-      if(columns[x]!=0)continue;
-      int start=x;
-      while(x<right && columns[x]==0)x++;
-      int center=(start+x)/2;
-      if(x-start>=width/20 && center>=width*2/5 && center<=width*3/5
-          && start-left>=width/5 && right-x>=width/5 && x-start>gutterEnd-gutterStart){
-        gutterStart=start;gutterEnd=x;
-      }
-    }
-    if(gutterStart>=0){
-      return ocrRegion(page,left,top,gutterStart,bottom+1,"6").strip()
-          +"\n\n"+ocrRegion(page,gutterEnd,top,right+1,bottom+1,"6").strip()+"\n";
+    if(regions.size()>=2){
+      StringJoiner text=new StringJoiner("\n\n","","\n");
+      for(int[] region:regions)text.add(ocrRegion(page,region[0],top,region[1],bottom+1,"6").strip());
+      return text.toString();
     }
     return runOcr(page,"11");
+  }
+  static List<List<int[]>> ruledCells(BufferedImage page,int left,int top,int right,int bottom,
+      List<Integer> vertical,List<Integer> horizontal) {
+    List<List<int[]>> result=new ArrayList<>();
+    if(vertical.size()<2 || horizontal.size()<3 || horizontal.size()>17
+        || vertical.get(0)-left>8 || right-vertical.get(vertical.size()-1)>8
+        || horizontal.get(0)-top>8 || bottom-horizontal.get(horizontal.size()-1)>8
+        || !spaced(horizontal))return result;
+    int count=0;
+    for(int row=1;row<horizontal.size();row++){
+      int y1=horizontal.get(row-1)+5,y2=horizontal.get(row)-5;
+      int[] ink=new int[page.getWidth()];
+      for(int y=y1;y<y2;y++)for(int x=left;x<=right;x++)if(dark(page.getRGB(x,y)))ink[x]++;
+      List<Integer> edges=rules(ink,left,right,y2-y1);
+      if(edges.size()<2 || !spaced(edges) || edges.get(0)-left>8 || right-edges.get(edges.size()-1)>8
+          || (count+=edges.size()-1)>16)return new ArrayList<>();
+      List<int[]> cells=new ArrayList<>();
+      for(int col=1;col<edges.size();col++)cells.add(new int[]{edges.get(col-1)+5,y1,edges.get(col)-5,y2});
+      result.add(cells);
+    }
+    return result;
+  }
+  static List<int[]> columnRegions(int[] ink,int left,int right) {
+    List<int[]> regions=new ArrayList<>();
+    int span=right-left+1,start=left,minGap=Math.max(24,span/12),minColumn=Math.max(24,span/10);
+    for(int x=left+1;x<right;x++){
+      if(ink[x]!=0)continue;
+      int gap=x;
+      while(x<right && ink[x]==0)x++;
+      if(x-gap>=minGap && gap-start>=minColumn && right-x+1>=minColumn){
+        regions.add(new int[]{start,gap});start=x;
+        if(regions.size()>3)return new ArrayList<>();
+      }
+    }
+    if(!regions.isEmpty())regions.add(new int[]{start,right+1});
+    return regions;
+  }
+  static List<int[]> inkLines(BufferedImage page,int left,int top,int right,int bottom) {
+    List<int[]> lines=new ArrayList<>();
+    int start=-1,last=-1;
+    for(int y=top;y<bottom;y++){
+      boolean ink=false;
+      for(int x=left;x<right && !ink;x++)ink=dark(page.getRGB(x,y));
+      if(!ink)continue;
+      if(start>=0 && y-last>8){lines.add(new int[]{start,last+1});start=-1;}
+      if(start<0)start=y;
+      last=y;
+    }
+    if(start>=0)lines.add(new int[]{start,last+1});
+    return lines;
+  }
+  static List<List<int[]>> borderlessCells(BufferedImage page,List<int[]> columns,int top,int bottom) {
+    List<List<int[]>> result=new ArrayList<>();
+    int[] label=columns.get(0),value=columns.get(1);
+    // shortcut: infer only sparse, short-label two-column forms; ambiguous prose stays column OCR.
+    if((label[1]-label[0])*2>value[1]-value[0])return result;
+    List<int[]> labels=inkLines(page,label[0],top,label[1],bottom);
+    if(labels.size()<3 || labels.size()>8)return result;
+    for(int i=0;i<labels.size();i++){
+      int[] line=labels.get(i);
+      if(i>0 && line[0]-labels.get(i-1)[1]<Math.max(line[1]-line[0],labels.get(i-1)[1]-labels.get(i-1)[0]))
+        return new ArrayList<>();
+      int y1=i==0?top:(labels.get(i-1)[1]+line[0])/2;
+      int y2=i+1==labels.size()?bottom:(line[1]+labels.get(i+1)[0])/2;
+      List<int[]> values=inkLines(page,value[0],y1,value[1],y2);
+      if(values.isEmpty() || values.size()>3)return new ArrayList<>();
+      int center=(line[0]+line[1])/2;
+      if(center<values.get(0)[0]-(line[1]-line[0]) || center>values.get(values.size()-1)[1]+(line[1]-line[0]))
+        return new ArrayList<>();
+      result.add(List.of(new int[]{label[0],y1,label[1],y2},new int[]{value[0],y1,value[1],y2}));
+    }
+    return result;
+  }
+  static String ocrRows(BufferedImage page,List<List<int[]>> rows) throws Exception {
+    StringJoiner table=new StringJoiner("\n","","\n");
+    for(List<int[]> row:rows){
+      StringJoiner cells=new StringJoiner("\t");
+      for(int[] cell:row)cells.add(ocrCell(page,cell[0],cell[1],cell[2],cell[3]));
+      table.add(cells.toString());
+    }
+    return table.toString();
   }
   static boolean spaced(List<Integer> rules) {
     for(int i=1;i<rules.size();i++)if(rules.get(i)-rules.get(i-1)<24)return false;
