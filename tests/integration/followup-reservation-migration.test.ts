@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -87,6 +87,7 @@ it("applies only reviewed 015 to 013 and rolls back failed SQL without applying 
   let passed = false;
   const role = "gm_reservation_" + randomUUID().replaceAll("-", "");
   let roleCreated = false;
+  const password = randomBytes(32).toString("hex");
   let runtime: unknown = null;
   try {
     await mkdir(join(dir, "db/migrations"), { recursive: true });
@@ -150,21 +151,32 @@ it("applies only reviewed 015 to 013 and rolls back failed SQL without applying 
         .update(await readFile("db/migrations/014_team_lead_enforce.sql"))
         .digest("hex"),
     ).toBe(original014);
-    await db.query(`CREATE ROLE ${role} NOLOGIN NOCREATEDB NOCREATEROLE NOINHERIT`);
+    await db.query(
+      `CREATE ROLE ${role} LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT`,
+    );
     roleCreated = true;
     await db.query(`GRANT CONNECT ON DATABASE ${database} TO ${role}`);
     await db.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
     await db.query(`GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO ${role}`);
     await db.query(`REVOKE INSERT,UPDATE,DELETE ON schema_migrations FROM ${role}`);
     await db.query(`GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO ${role}`);
+    await db.query(
+      `GRANT EXECUTE ON FUNCTION public.move_personal_source_for_session(text,uuid,uuid) TO ${role}`,
+    );
     const runtimeUrl = new URL(isolated.connectionString);
-    runtimeUrl.searchParams.set("options", "-c role=" + role);
+    runtimeUrl.username = role;
+    runtimeUrl.password = password;
+    runtimeUrl.searchParams.delete("options");
     const executed = await restrictedRuntime(runtimeUrl.toString());
     expect(executed.code).toBe(0);
     runtime = JSON.parse(executed.stdout);
     expect(runtime).toMatchObject({
       passed: true,
       restrictedRole: true,
+      separateLogin: true,
+      deniedPrivileges: ["schema_migrations", "DDL", "CREATEROLE"],
+      movedStates: ["cancelled", "outcome_unknown"],
+      preserved: ["original", "authorAnswer", "manualHistory", "shareHash"],
       migration014: false,
       leadCount: 0,
       completed: true,

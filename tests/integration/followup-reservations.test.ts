@@ -468,3 +468,69 @@ it.each(["dispatch", "complete"] as const)(
     evidence.push("membership-revoked-before-" + stage);
   },
 );
+
+it.each(["dispatch", "complete"] as const)(
+  "serializes concurrent logout ahead of %s at the session row",
+  async (stage) => {
+    const f = await fixture();
+    const ticket = await f.reserve();
+    if (!ticket) throw new Error("Missing ticket");
+    if (stage === "complete") expect(await dispatchFollowup(f.ctx, ticket)).toBe(true);
+    const gate = await pool.connect();
+    let leaving: Promise<void> | undefined;
+    let action: Promise<{ error?: unknown; value?: boolean }> | undefined;
+    try {
+      await gate.query("BEGIN");
+      await gate.query("SELECT id FROM sessions WHERE id=$1 FOR UPDATE", [f.ctx.sessionId]);
+      leaving = logout([f.token]);
+      await expect
+        .poll(
+          async () =>
+            (
+              await pool.query(
+                "SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE 'DELETE FROM sessions WHERE token_hash = ANY%'",
+              )
+            ).rows[0].n,
+        )
+        .toBeGreaterThan(0);
+      action = (
+        stage === "dispatch"
+          ? dispatchFollowup(f.ctx, ticket)
+          : completeFollowup(f.ctx, ticket, null)
+      ).then(
+        (value) => ({ value }),
+        (error) => ({ error }),
+      );
+      await expect
+        .poll(
+          async () =>
+            (
+              await pool.query(
+                "SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE 'SELECT id FROM sessions WHERE id=%FOR SHARE'",
+              )
+            ).rows[0].n,
+        )
+        .toBeGreaterThan(0);
+      await gate.query("COMMIT");
+      await leaving;
+      expect((await action).error).toMatchObject({ httpStatus: 401 });
+      await interruptFollowup(ticket);
+      expect((await reservation(f.question.id)).status).toBe(
+        stage === "dispatch" ? "cancelled" : "outcome_unknown",
+      );
+      expect(
+        (
+          await pool.query("SELECT followup_checked_at FROM revision_questions WHERE id=$1", [
+            f.question.id,
+          ])
+        ).rows[0].followup_checked_at,
+      ).toBeNull();
+      evidence.push("concurrent-logout-before-" + stage);
+    } finally {
+      await gate.query("ROLLBACK");
+      gate.release();
+      await leaving;
+      await action;
+    }
+  },
+);
