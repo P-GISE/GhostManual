@@ -25,13 +25,16 @@ def extract(path):
 
 
 def make_layouts(directory):
-    classpath = ":".join(str(jar) for folder in ("/opt/tika/lib", "/opt/tika")
+    classpath = "/opt/parser:" + ":".join(str(jar) for folder in ("/opt/tika/lib", "/opt/tika")
                          for jar in sorted(Path(folder).glob("*.jar")))
     subprocess.run(
         PARSER[:4] + ["-jar", "/opt/compiler/ecj.jar", "-17", "-encoding", "UTF-8", "-cp", classpath,
-                      "-d", directory, str(Path(__file__).with_name("Layout.java"))],
+                      "-d", directory, str(Path(__file__).with_name("Layout.java")),
+                      str(Path(__file__).with_name("TestLayout.java"))],
         timeout=120, check=True,
     )
+    subprocess.run(PARSER[:-1] + [directory + ":" + PARSER[-1], "TestLayout"],
+                   timeout=30, check=True)
     subprocess.run(PARSER[:-1] + [directory + ":" + PARSER[-1], "Layout", directory],
                    timeout=120, check=True)
 
@@ -64,8 +67,8 @@ class OcrQualityTests(unittest.TestCase):
                     self.assertEqual(result["snapshot"]["blocks"][0]["text"].strip(), original)
 
 
-    def test_unsupported_layout_characterization(self):
-        """Record actual differences without claiming unsupported layouts are exact."""
+    def test_borderless_merged_and_three_column_originals(self):
+        """Require the repaired layouts to match their synthetic originals."""
         originals = {
             "borderless": "구분\t내용\n신청\t서류 제출\n검토\t결과 안내 문서 보관",
             "merged": "통합 신청 안내\n신청\t서류 제출\n검토\t결과 안내",
@@ -99,17 +102,17 @@ class OcrQualityTests(unittest.TestCase):
                             "status": result.get("status"),
                             "reason": result.get("reason"),
                             "extractionMode": snapshot.get("extractionMode"),
-                            "accuracyGate": False,
+                            "accuracyGate": True,
                         })
                         self.assertEqual(
                             (result["status"], result["reason"]), ("limited", "ocr_uncertain")
                         )
                         self.assertEqual(snapshot.get("extractionMode"), "ocr")
-                        self.assertTrue(actual, "OCR produced no text")
+                        self.assertEqual(actual, original)
         finally:
             (evidence / "unsupported-layout-comparison.json").write_text(
                 json.dumps({
-                    "scope": "Synthetic characterization; exactMatch false is an accuracy limitation, not accuracy success.",
+                    "scope": "Synthetic strict regression; all original text and layout separators must match.",
                     "rows": rows,
                 }, ensure_ascii=False, indent=2),
                 encoding="utf-8",
