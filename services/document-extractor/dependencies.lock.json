@@ -511,7 +511,7 @@
   },
   {
     "file": "debs/openjdk-17-jre-headless_17.0.21+9-1~deb12u1_amd64.deb",
-    "url": "https://deb.debian.org/debian-security/pool/updates/main/o/openjdk-17/openjdk-17-jre-headless_17.0.21+9-1~deb12u1_amd64.deb",
+    "url": "https://snapshot.debian.org/archive/debian-security/20261024T191411Z/pool/updates/main/o/openjdk-17/openjdk-17-jre-headless_17.0.21+9-1~deb12u1_amd64.deb",
     "sha256": "8718901962a88b57e98fb3d238277a31c5a0106778b1d0bc824db8b7abfd1f3b",
     "bytes": 43983296
   },

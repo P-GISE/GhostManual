@@ -33,3 +33,94 @@ export function pptx(first = "첫 슬라이드", second = "두 슬라이드") {
     "ppt/slides/slide2.xml": `<p:sld xmlns:p="p" xmlns:a="a"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>${first}</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`,
   };
 }
+
+export function largeNative(format: "hwpx" | "pptx", count: number) {
+  const parts: Record<string, string> = {};
+  const expectedBlocks: {
+    kind: "paragraph" | "slide" | "table-row";
+    path: string;
+    text: string;
+    cells?: string[];
+  }[] = [];
+  const sections = Math.ceil(count / 100);
+  const ids = Array.from({ length: sections }, (_, index) => index + 1);
+  if (format === "hwpx") {
+    parts["mimetype"] = "application/hwp+zip";
+    parts["Contents/content.hpf"] =
+      '<opf:package xmlns:opf="opf"><opf:manifest>' +
+      [...ids]
+        .reverse()
+        .map((id) => `<opf:item id="s${id}" href="section${id}.xml" media-type="application/xml"/>`)
+        .join("") +
+      "</opf:manifest><opf:spine>" +
+      ids.map((id) => `<opf:itemref idref="s${id}"/>`).join("") +
+      "</opf:spine></opf:package>";
+  } else {
+    const initial = pptx();
+    parts["[Content_Types].xml"] = initial["[Content_Types].xml"];
+    parts["_rels/.rels"] = initial["_rels/.rels"];
+    parts["ppt/presentation.xml"] =
+      '<p:presentation xmlns:p="p" xmlns:r="r"><p:sldIdLst>' +
+      ids.map((id) => `<p:sldId id="${id}" r:id="r${id}"/>`).join("") +
+      "</p:sldIdLst></p:presentation>";
+    parts["ppt/_rels/presentation.xml.rels"] =
+      "<Relationships>" +
+      [...ids]
+        .reverse()
+        .map(
+          (id) => `<Relationship Id="r${id}" Type="${rel}/slide" Target="slides/slide${id}.xml"/>`,
+        )
+        .join("") +
+      "</Relationships>";
+  }
+  for (const id of ids) {
+    const fragments: string[] = [];
+    for (let local = 1; local <= 100; local++) {
+      const index = (id - 1) * 100 + local;
+      if (index > count) break;
+      const number = String(index).padStart(5, "0");
+      const text = `${format === "hwpx" ? "첫째" : "첫 슬라이드"} 한글 항목 ${number}`;
+      const cells = index % 10 === 0 ? [`구분 ${number}`, `내용 ${number}`] : undefined;
+      expectedBlocks.push({
+        kind: cells ? "table-row" : format === "hwpx" ? "paragraph" : "slide",
+        path: `${format === "hwpx" ? "section" : "slide"}/${id}/block/${local}`,
+        text: cells ? cells.join("\t") : text,
+        ...(cells ? { cells } : {}),
+      });
+      if (format === "hwpx") {
+        fragments.push(
+          cells
+            ? "<hp:tbl><hp:tr>" +
+                cells
+                  .map(
+                    (cell) => `<hp:tc><hp:p><hp:run><hp:t>${cell}</hp:t></hp:run></hp:p></hp:tc>`,
+                  )
+                  .join("") +
+                "</hp:tr></hp:tbl>"
+            : `<hp:p><hp:run><hp:t>${text}</hp:t></hp:run></hp:p>`,
+        );
+      } else {
+        fragments.push(
+          cells
+            ? "<p:graphicFrame><a:tbl><a:tr>" +
+                cells
+                  .map(
+                    (cell) =>
+                      `<a:tc><a:txBody><a:p><a:r><a:t>${cell}</a:t></a:r></a:p></a:txBody></a:tc>`,
+                  )
+                  .join("") +
+                "</a:tr></a:tbl></p:graphicFrame>"
+            : `<p:sp><p:txBody><a:p><a:r><a:t>${text}</a:t></a:r></a:p></p:txBody></p:sp>`,
+        );
+      }
+    }
+    if (format === "hwpx") {
+      parts[`Contents/section${id}.xml`] =
+        `<hs:sec xmlns:hs="hs" xmlns:hp="hp">${fragments.join("")}</hs:sec>`;
+    } else {
+      parts[`ppt/slides/slide${id}.xml`] =
+        `<p:sld xmlns:p="p" xmlns:a="a"><p:cSld><p:spTree>${fragments.join("")}</p:spTree></p:cSld></p:sld>`;
+    }
+  }
+  return { parts, expectedBlocks };
+}

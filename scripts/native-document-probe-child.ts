@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import { z } from "zod";
@@ -15,6 +16,7 @@ const bytes = readFileSync(input);
 const started = performance.now();
 let status: string;
 let blocks = 0;
+let snapshotDigest: string | null = null;
 let markerFound: boolean | null = null;
 try {
   if (mode === "detect") status = detectDocumentFormat(`synthetic.${format}`, bytes);
@@ -22,6 +24,20 @@ try {
     const result = readDocument(format, bytes);
     status = result.status;
     blocks = result.snapshot?.blocks.length ?? 0;
+    snapshotDigest = result.snapshot
+      ? createHash("sha256")
+          .update(
+            JSON.stringify(
+              result.snapshot.blocks.map((block) => [
+                block.kind,
+                block.path,
+                block.text,
+                block.cells ?? null,
+              ]),
+            ),
+          )
+          .digest("hex")
+      : null;
     const marker = { docx: "한글", hwpx: "첫째", pptx: "첫 슬라이드" }[format];
     markerFound = result.snapshot?.blocks.some((block) => block.text.includes(marker)) ?? false;
   }
@@ -47,6 +63,7 @@ console.log(
     status,
     blocks,
     markerFound,
+    snapshotDigest,
     elapsedMs: performance.now() - started,
     maxRssKiB: process.resourceUsage().maxRSS,
     cgroupMemoryMax: cgroup("memory.max"),
