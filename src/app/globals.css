@@ -1870,6 +1870,10 @@ button.danger:hover:not(:disabled) {
   cursor: pointer;
   margin: 0;
 }
+.tree .badge {
+  flex: none;
+  white-space: nowrap;
+}
 .tree summary::marker {
   content: "";
 }
