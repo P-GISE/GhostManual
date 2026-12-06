@@ -269,7 +269,7 @@ export function Hub() {
     (group.matchingCount > 10 || workCursors[group.id]) && (
       <div className="actions">
         <span className="help">
-          검색 결과 {group.matchingCount}개 · 현재 {group.works.length}개 표시
+          업무 {group.matchingCount}개 · 현재 {group.works.length}개 표시
         </span>
         <button
           type="button"

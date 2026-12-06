@@ -222,6 +222,11 @@ export function LoginForm({
           {notice}
         </p>
       )}
+      {next.startsWith("/share") && (
+        <p className="notice" role="status">
+          공유받은 매뉴얼은 로그인한 뒤에 볼 수 있습니다. 계정이 없으면 아래에서 먼저 가입해 주세요.
+        </p>
+      )}
       {google && <GoogleButton next={next} divider="이메일로 로그인" />}
       <form method="post" onSubmit={submit}>
         <label htmlFor="login-email">이메일</label>

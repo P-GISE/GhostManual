@@ -33,6 +33,7 @@ export function ManualDetail({
   const [manual, setManual] = useState<Manual | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [unknowns, setUnknowns] = useState(false);
   const [source, setSource] = useState<Source | null>(null);
@@ -311,6 +312,28 @@ export function ManualDetail({
                       readOnly
                       value={new URL(sharing.url, window.location.origin).href}
                     />
+                    <div className="actions">
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={(event) => {
+                          const input = event.currentTarget.parentElement
+                            ?.previousElementSibling as HTMLInputElement;
+                          // 복사 권한이 없는 브라우저에서는 주소를 골라 둔다.
+                          navigator.clipboard.writeText(input.value).then(
+                            () => setCopied(true),
+                            () => input.select(),
+                          );
+                        }}
+                      >
+                        링크 복사
+                      </button>
+                      {copied && (
+                        <span className="help" role="status">
+                          복사했습니다.
+                        </span>
+                      )}
+                    </div>
                   </>
                 )}
               </section>

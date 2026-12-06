@@ -155,7 +155,7 @@ export function ManualEditor({ id }: { readonly id: string }) {
           <p className="help">
             {"sections" in draft
               ? "근거를 찾지 못해 비워 둔 항목입니다. 채우거나 해당 없음으로 표시해야 게시할 수 있습니다."
-              : "원본에서 근거를 찾지 못해 비워 둔 항목입니다. 게시 필수 항목은 채워야 게시할 수 있습니다."}
+              : "아직 비어 있는 항목입니다. 게시 필수 항목은 채워야 게시할 수 있습니다."}
           </p>
           <ul className="empty-sections">
             {empty.map((section) => (
