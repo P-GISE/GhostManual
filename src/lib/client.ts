@@ -232,8 +232,11 @@ export async function message(error: unknown): Promise<string> {
     const body = z
       .object({ error: z.object({ message: z.string(), code: z.string().optional() }) })
       .safeParse(error.data);
+    // shortcut: 버전 충돌을 문구로 가려낸다(팀원 중복·한도 같은 409에는 맞지 않는 안내라서). 서버가 전용 코드를 주면 코드로 바꾼다.
     const instruction =
-      error.response.status === 409
+      error.response.status === 409 &&
+      body.data?.error.code === "conflict" &&
+      /변경|버전/.test(body.data.error.message)
         ? " 현재 입력을 복사해 두고 최신 버전을 다시 확인하세요."
         : error.response.status === 429
           ? " 잠시 후 다시 시도하세요."
