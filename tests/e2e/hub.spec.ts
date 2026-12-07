@@ -97,84 +97,124 @@ test("a blank account name explains why save is disabled", async ({ page }) => {
   await expect(page.getByRole("button", { name: "저장", exact: true })).toBeEnabled();
 });
 
-test("duplicate title confirmation keeps the displayed team's intent after another tab switches teams", async ({
-  page,
-  context,
-}, testInfo) => {
-  await signUpAndVerify(page, undefined, "중복 등록 경합 담당자", false);
-  const selected = await createTeam(page, "중복 표시 팀");
-  const other = await createTeam(page, "중복 다른 탭 팀");
-  const secondTab = await context.newPage();
-  await secondTab.goto("/library");
-  const headers = { Origin: new URL(page.url()).origin };
-  const switchTo = async (workspaceId: string) => {
-    const switched = await secondTab.request.post("/api/session/workspace", {
-      headers,
-      data: { workspaceId },
+for (const timing of ["before-warning", "after-warning"] as const) {
+  test(`duplicate title confirmation keeps its team when another tab switches ${timing}`, async ({
+    page,
+    context,
+  }, testInfo) => {
+    await signUpAndVerify(page, undefined, "중복 등록 경합 담당자", false);
+    const selected = await createTeam(page, "중복 표시 팀");
+    const other = await createTeam(page, "중복 다른 탭 팀");
+    const secondTab = await context.newPage();
+    await secondTab.goto("/library");
+    const headers = { Origin: new URL(page.url()).origin };
+    const switchTo = async (workspaceId: string) => {
+      const switched = await secondTab.request.post("/api/session/workspace", {
+        headers,
+        data: { workspaceId },
+      });
+      expect(switched.status()).toBe(200);
+    };
+    const sourceCount = async () => {
+      const listed = await secondTab.request.get("/api/sources");
+      expect(listed.status()).toBe(200);
+      return ((await listed.json()) as unknown[]).length;
+    };
+    const title = "중복 확인 합성 업무";
+    const text = "합성 업무를 확인하고 승인 절차와 완료 결과를 기록합니다. ".repeat(10);
+    let releaseLookup = () => {};
+    const lookupGate = new Promise<void>((resolve) => {
+      releaseLookup = resolve;
     });
-    expect(switched.status()).toBe(200);
-  };
-  const sourceCount = async () => {
-    const listed = await secondTab.request.get("/api/sources");
-    expect(listed.status()).toBe(200);
-    return ((await listed.json()) as unknown[]).length;
-  };
-  const title = "중복 확인 합성 업무";
-  const text = "합성 업무를 확인하고 승인 절차와 완료 결과를 기록합니다. ".repeat(10);
-  try {
-    await switchTo(selected);
-    const seeded = await secondTab.request.post("/api/sources", {
-      headers,
-      data: { title, text },
-    });
-    expect(seeded.status()).toBe(201);
-    expect(await sourceCount()).toBe(1);
-    await page.goto("/sources/new");
-    await expect(page.locator(".crumb").getByRole("link", { name: "중복 표시 팀" })).toBeVisible();
-    await page.getByLabel("업무 제목", { exact: true }).fill(title);
-    await page.getByLabel("업무 내용", { exact: true }).fill(text);
-    await page.getByRole("button", { name: "업무 등록", exact: true }).click();
-    await expect(page.getByText("같은 제목의 업무가 이미 있습니다.")).toBeVisible();
-
-    await switchTo(other);
-    expect(await sourceCount()).toBe(0);
-    await expect(page.locator(".crumb").getByRole("link", { name: "중복 표시 팀" })).toBeVisible();
-    const pending = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === "/api/sources" &&
-        response.request().method() === "POST",
-    );
-    await page.getByRole("button", { name: "같은 제목으로 등록" }).click();
-    const response = await pending;
-    const errorCode = ((await response.json()) as { error?: { code?: string } }).error?.code;
-    const otherAfter = await sourceCount();
-    await switchTo(selected);
-    const selectedAfter = await sourceCount();
-    await testInfo.attach("duplicate-confirm-workspace-intent.json", {
-      body: JSON.stringify({
-        status: response.status(),
-        errorCode,
-        intentMatches: response.request().headers()["x-ghost-workspace-id"] === selected,
-        cacheControl: response.headers()["cache-control"],
-        selectedSourcesAfter: selectedAfter,
-        otherSourcesAfter: otherAfter,
-      }),
-      contentType: "application/json",
-    });
-    expect.soft(otherAfter).toBe(0);
-    expect.soft(selectedAfter).toBe(1);
-    expect.soft(errorCode).toBe("workspace_changed");
-    expect(response.status()).toBe(409);
-    expect(response.request().headers()["x-ghost-workspace-id"]).toBe(selected);
-    expect(response.headers()["cache-control"]).toContain("private");
-    expect(response.headers()["cache-control"]).toContain("no-store");
-    await expect(page).toHaveURL(/\/sources\/new$/);
-    await expect(
-      page.getByRole("alert").filter({ hasText: "문서함이 바뀌었습니다." }),
-    ).toBeVisible();
-    await expect(page.getByLabel("업무 제목", { exact: true })).toHaveValue(title);
-    await expect(page.getByLabel("업무 내용", { exact: true })).toHaveValue(text);
-  } finally {
-    await secondTab.close();
-  }
-});
+    let lookupFetched = false;
+    let lookupStatus = 0;
+    let lookupIntent: string | undefined;
+    const lookupUrl = (url: URL) =>
+      url.pathname === "/api/overview" &&
+      url.searchParams.get("query") === title &&
+      url.searchParams.get("workspaceId") === selected;
+    try {
+      await switchTo(selected);
+      const seeded = await secondTab.request.post("/api/sources", {
+        headers,
+        data: { title, text },
+      });
+      expect(seeded.status()).toBe(201);
+      expect(await sourceCount()).toBe(1);
+      await page.goto("/sources/new");
+      await expect(
+        page.locator(".crumb").getByRole("link", { name: "중복 표시 팀" }),
+      ).toBeVisible();
+      await page.getByLabel("업무 제목", { exact: true }).fill(title);
+      await page.getByLabel("업무 내용", { exact: true }).fill(text);
+      if (timing === "before-warning") {
+        // Delay only delivery of the real, authorized A response; no API data is fabricated.
+        await page.route(lookupUrl, async (route) => {
+          const response = await route.fetch();
+          lookupStatus = response.status();
+          lookupIntent = route.request().headers()["x-ghost-workspace-id"];
+          lookupFetched = true;
+          await lookupGate;
+          await route.fulfill({ response });
+        });
+      }
+      await page.getByRole("button", { name: "업무 등록", exact: true }).click();
+      if (timing === "before-warning") {
+        await expect.poll(() => lookupFetched).toBe(true);
+        expect(lookupStatus).toBe(200);
+        expect(lookupIntent).toBe(selected);
+        await switchTo(other);
+        expect(await sourceCount()).toBe(0);
+        releaseLookup();
+        await expect(page.getByText("같은 제목의 업무가 이미 있습니다.")).toBeVisible();
+      } else {
+        await expect(page.getByText("같은 제목의 업무가 이미 있습니다.")).toBeVisible();
+        await switchTo(other);
+        expect(await sourceCount()).toBe(0);
+      }
+      await expect(
+        page.locator(".crumb").getByRole("link", { name: "중복 표시 팀" }),
+      ).toBeVisible();
+      const pending = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === "/api/sources" &&
+          response.request().method() === "POST",
+      );
+      await page.getByRole("button", { name: "같은 제목으로 등록" }).click();
+      const response = await pending;
+      const errorCode = ((await response.json()) as { error?: { code?: string } }).error?.code;
+      const otherAfter = await sourceCount();
+      await switchTo(selected);
+      const selectedAfter = await sourceCount();
+      await testInfo.attach(`duplicate-confirm-workspace-intent-${timing}.json`, {
+        body: JSON.stringify({
+          timing,
+          status: response.status(),
+          errorCode,
+          intentMatches: response.request().headers()["x-ghost-workspace-id"] === selected,
+          cacheControl: response.headers()["cache-control"],
+          selectedSourcesAfter: selectedAfter,
+          otherSourcesAfter: otherAfter,
+        }),
+        contentType: "application/json",
+      });
+      expect.soft(otherAfter).toBe(0);
+      expect.soft(selectedAfter).toBe(1);
+      expect.soft(errorCode).toBe("workspace_changed");
+      expect(response.status()).toBe(409);
+      expect(response.request().headers()["x-ghost-workspace-id"]).toBe(selected);
+      expect(response.headers()["cache-control"]).toContain("private");
+      expect(response.headers()["cache-control"]).toContain("no-store");
+      await expect(page).toHaveURL(/\/sources\/new$/);
+      await expect(
+        page.getByRole("alert").filter({ hasText: "문서함이 바뀌었습니다." }),
+      ).toBeVisible();
+      await expect(page.getByLabel("업무 제목", { exact: true })).toHaveValue(title);
+      await expect(page.getByLabel("업무 내용", { exact: true })).toHaveValue(text);
+    } finally {
+      releaseLookup();
+      await page.unroute(lookupUrl);
+      await secondTab.close();
+    }
+  });
+}
