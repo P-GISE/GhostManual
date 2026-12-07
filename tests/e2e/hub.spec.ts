@@ -53,3 +53,37 @@ test("my library shows every team's work and opens it in the right team", async 
   // 업무 화면 머리의 위치 표시가 지금 어느 팀인지 알려 준다.
   await expect(page.locator(".crumb")).toHaveText("현재 위치: 내 문서함 › 허브 팀");
 });
+
+test("registering a work with an existing title warns before creating it", async ({ page }) => {
+  await signUpAndVerify(page, undefined, "제목 담당자", false);
+  await page.goto("/library");
+  await page.getByLabel("팀 이름").fill("제목 팀");
+  await page.getByRole("button", { name: "팀 문서함 만들기" }).click();
+  await expect(page.getByRole("link", { name: "새 업무 등록" })).toBeVisible();
+  const fill = async () => {
+    await page.goto("/sources/new");
+    await page.getByLabel("업무 제목").fill("같은 제목 업무");
+    await page
+      .getByLabel("업무 내용", { exact: true })
+      .fill("승인을 확인한 뒤 계정을 발급하고 결과를 기록합니다. ".repeat(10));
+    await page.getByRole("button", { name: "업무 등록", exact: true }).click();
+  };
+  await fill();
+  await expect(page).toHaveURL(/\/sources\/[0-9a-f-]{36}$/);
+  const first = page.url();
+  await fill();
+  await expect(page.getByText("같은 제목의 업무가 이미 있습니다.")).toBeVisible();
+  // 제목을 고치면 경고가 사라지고 보통 등록 단추로 돌아온다.
+  await page.getByLabel("업무 제목").fill("같은 제목 업무 2");
+  await expect(page.getByRole("button", { name: "업무 등록", exact: true })).toBeVisible();
+  await page.getByLabel("업무 제목").fill("같은 제목 업무");
+  await page.getByRole("button", { name: "업무 등록", exact: true }).click();
+  await page.getByRole("button", { name: "같은 제목으로 등록" }).click();
+  await expect(page).toHaveURL(/\/sources\/[0-9a-f-]{36}$/);
+  expect(page.url()).not.toBe(first);
+
+  await page.goto("/account");
+  await page.getByLabel("이름").fill(" ");
+  await expect(page.getByText("이름을 입력해야 저장할 수 있습니다.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "저장" })).toBeDisabled();
+});

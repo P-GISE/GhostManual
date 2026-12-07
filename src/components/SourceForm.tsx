@@ -18,6 +18,9 @@ const similarSchema = z.array(
   }),
 );
 type Similar = z.infer<typeof similarSchema>;
+const titlesSchema = z.object({
+  teams: z.array(z.object({ works: z.array(z.object({ title: z.string() })) })),
+});
 async function sha256(file: File) {
   const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -31,12 +34,14 @@ export function SourceForm() {
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [similar, setSimilar] = useState<Similar | null>(null);
+  const [sameTitle, setSameTitle] = useState(false);
   const workspace = useCurrentWorkspace();
   const lookup = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
   function invalidateLookup() {
     lookup.current++;
     setSimilar(null);
+    setSameTitle(false);
   }
   useUnsavedChanges(!submitted && !!(title || text || file));
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -72,6 +77,22 @@ export function SourceForm() {
         }
         if (found.length) {
           setSimilar(found);
+          setBusy(false);
+          return;
+        }
+      } else if (!asNewSource && workspace) {
+        // shortcut: 검색 첫 쪽(10건)에서만 같은 제목을 찾고 조회가 실패하면 그대로 등록한다. 반드시 막아야 하면 서버 조회로 바꾼다.
+        const params = new URLSearchParams({
+          query: title.trim().slice(0, 100),
+          workspaceId: workspace.id,
+        });
+        const found = await read(`/api/overview?${params}`, titlesSchema).catch(() => null);
+        if (request !== lookup.current) {
+          setBusy(false);
+          return;
+        }
+        if (found?.teams.some((t) => t.works.some((w) => w.title.trim() === title.trim()))) {
+          setSameTitle(true);
           setBusy(false);
           return;
         }
@@ -289,11 +310,23 @@ export function SourceForm() {
             {error}
           </p>
         )}
+        {sameTitle && (
+          <p className="notice" role="alert">
+            이 팀 문서함에 같은 제목의 업무가 이미 있습니다. 다른 업무라면 제목을 바꾸면 문서함에서
+            구분하기 쉽습니다. 같은 제목으로 두려면 아래 단추를 누르세요.
+          </p>
+        )}
         {!(similar && file) && (
           <div className="actions">
-            <button type="submit" disabled={busy}>
-              {busy ? "등록하고 있습니다…" : "업무 등록"}
-            </button>
+            {sameTitle ? (
+              <button type="button" disabled={busy} onClick={() => register(true)}>
+                {busy ? "등록하고 있습니다…" : "같은 제목으로 등록"}
+              </button>
+            ) : (
+              <button type="submit" disabled={busy}>
+                {busy ? "등록하고 있습니다…" : "업무 등록"}
+              </button>
+            )}
           </div>
         )}
       </form>
