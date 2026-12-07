@@ -268,6 +268,7 @@ export function TeamPage({ id }: { readonly id: string }) {
         >
           초대 메일 보내기
         </button>
+        {!email.trim() && <span className="help">이메일을 입력해야 보낼 수 있습니다.</span>}
       </div>
       {team.invites.length > 0 && (
         <>
@@ -548,6 +549,9 @@ export function TeamPage({ id }: { readonly id: string }) {
                       >
                         이름 저장
                       </button>
+                      {(!name.trim() || name.trim() === team.name) && (
+                        <span className="help">이름을 바꿔야 저장할 수 있습니다.</span>
+                      )}
                     </div>
                   </section>
                 )}

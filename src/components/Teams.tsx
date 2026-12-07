@@ -162,6 +162,9 @@ export function TeamCreate({
               ? "만든 팀으로 다시 이동"
               : "팀 문서함 만들기"}
         </button>
+        {!createdId && !name.trim() && (
+          <span className="help">팀 이름을 입력해야 만들 수 있습니다.</span>
+        )}
         {uncertain && <a href="/library">내 문서함에서 생성 결과 확인</a>}
       </div>
     </section>
