@@ -35,7 +35,11 @@ export function Share() {
             return;
           }
         }
-        setError(await message(e));
+        setError(
+          e instanceof HTTPError && e.response.status === 422
+            ? "공유 링크가 올바르지 않습니다. 주소가 중간에 잘리지 않았는지 확인해 주세요."
+            : await message(e),
+        );
       }
     }
     void exchange();

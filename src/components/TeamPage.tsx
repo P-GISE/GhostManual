@@ -252,14 +252,19 @@ export function TeamPage({ id }: { readonly id: string }) {
         <button
           type="button"
           disabled={blocked || !email.trim()}
-          onClick={() =>
-            act(
+          onClick={() => {
+            if (!z.email().safeParse(email.trim()).success) {
+              setSaved("");
+              setError("이메일 주소 형식을 확인하세요. 예: name@example.com");
+              return;
+            }
+            void act(
               () => http.post(`/api/workspaces/${id}/invites`, { json: { email } }),
               "초대 메일을 보냈습니다.",
             ).then((success) => {
               if (success && alive.current && currentId.current === id) setEmail("");
-            })
-          }
+            });
+          }}
         >
           초대 메일 보내기
         </button>

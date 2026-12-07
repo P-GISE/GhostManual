@@ -215,7 +215,9 @@ export function ManualDetail({
                     ? `게시된 버전 ${manual.publishedVersion}과 같은 내용입니다. 고칠 것이 있으면 초안을 수정한 뒤 다시 게시하세요.`
                     : `초안을 ${manual.draftRevision}번 저장했습니다. 초안을 확인한 뒤 검수 버전을 게시하세요.`}
                 </p>
-                <Link href={`/manuals/${id}/edit`}>초안 수정</Link>
+                <Link className="button secondary" href={`/manuals/${id}/edit`}>
+                  초안 수정
+                </Link>
                 {!upToDate && (
                   <>
                     <label className="check">
