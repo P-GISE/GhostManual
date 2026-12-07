@@ -213,6 +213,11 @@ export function AccountPage() {
             <button type="button" disabled={busy || !name.trim()} onClick={save}>
               저장
             </button>
+            {!name.trim() && (
+              <span className="help" role="status">
+                이름을 입력해야 저장할 수 있습니다.
+              </span>
+            )}
           </div>
           <h2>이메일</h2>
           <p>{profile.email}</p>
