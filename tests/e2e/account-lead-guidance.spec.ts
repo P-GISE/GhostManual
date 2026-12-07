@@ -100,7 +100,7 @@ test("a blocked deletion shows all own led teams without switching or deleting a
   await expect(notice(page).getByText("다른 사람의 대표 팀")).toHaveCount(0);
   await expect(page.getByLabel("삭제할 내용을 확인했습니다.")).not.toBeChecked();
   await expect(remove(page)).toBeDisabled();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(/\/account\?tab=settings$/);
   expect(state.deletes).toBe(1);
   expect(state.lookups).toBe(1);
 });

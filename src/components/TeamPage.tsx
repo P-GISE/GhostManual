@@ -347,7 +347,8 @@ export function TeamPage({ id }: { readonly id: string }) {
       )}
       {created && admin ? (
         <>
-          <p className="notice">
+          {/* 초대 등 다른 일을 마치면 그 결과 안내만 남긴다. */}
+          <p className="notice" hidden={!!saved}>
             <strong>{team.name} 문서함을 만들었습니다.</strong> 함께 쓸 사람을 초대하거나 첫 업무를
             올리세요. 혼자 써도 됩니다.
           </p>

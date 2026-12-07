@@ -484,14 +484,16 @@ export function SourceDetail({
                   </section>
                 ))}
               {!reader && (
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={busy}
-                  onClick={() => setEditing(true)}
-                >
-                  원본 수정
-                </button>
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() => setEditing(true)}
+                  >
+                    원본 수정
+                  </button>
+                </div>
               )}
             </>
           )}

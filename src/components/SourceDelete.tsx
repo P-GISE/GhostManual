@@ -26,14 +26,16 @@ export function SourceDelete({
         />
         이 업무와 연결된 매뉴얼·공유·질문 기록의 영구 삭제를 확인했습니다.
       </label>
-      <button
-        type="button"
-        className="secondary"
-        disabled={disabled || !confirmed}
-        onClick={onDelete}
-      >
-        이 업무 삭제
-      </button>
+      <div className="actions">
+        <button
+          type="button"
+          className="secondary"
+          disabled={disabled || !confirmed}
+          onClick={onDelete}
+        >
+          이 업무 삭제
+        </button>
+      </div>
     </>
   );
 }
