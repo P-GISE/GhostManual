@@ -51,7 +51,7 @@ test("a regenerated share resets copied feedback and copies its new URL", async 
       value: {
         writeText: (value: string) =>
           (
-            window as Window & {
+            window as unknown as {
               recordShareClipboardWrite: (value: string) => Promise<void>;
             }
           ).recordShareClipboardWrite(value),
