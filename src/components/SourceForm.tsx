@@ -21,7 +21,7 @@ type Similar = z.infer<typeof similarSchema>;
 const titlesSchema = z.object({
   teams: z.array(z.object({ works: z.array(z.object({ title: z.string() })) })),
 });
-async function sha256(file: File) {
+export async function sha256(file: File) {
   const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }

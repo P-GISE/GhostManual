@@ -309,6 +309,21 @@ test("a saved upload stays committed when the follow-up read fails", async ({ pa
   expect(posts).toBe(1);
 });
 
+test("uploading the same workbook as a new version asks before saving", async ({ page }) => {
+  await signUpAndVerify(page);
+  await page.goto("/sources/new");
+  await page.getByLabel("업무 제목").fill("월간 정산");
+  await page.getByLabel(/엑셀·TXT·Markdown 파일/).setInputFiles(fixture("정산_1029.xlsx"));
+  await page.getByRole("button", { name: "업무 등록" }).click();
+  await page.getByRole("button", { name: "새 버전 올리기" }).click();
+  await page.getByLabel("새 버전 엑셀 파일").setInputFiles(fixture("정산_1029.xlsx"));
+  await page.getByRole("button", { name: "올리고 비교하기" }).click();
+  await expect(page.getByText("최신 버전(v1)과 내용이 같습니다")).toBeVisible();
+  await expect(page.getByText("v2", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "그래도 올리기" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "v2를 저장했습니다" })).toBeVisible();
+});
+
 test("registering the next workbook as a new source suggests adding it as a new version", async ({
   page,
 }) => {

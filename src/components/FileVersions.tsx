@@ -17,7 +17,9 @@ import {
 import { CellChanges } from "./CellChanges";
 import { DocumentChanges } from "./DocumentChanges";
 import { DocumentProgress } from "./DocumentProgress";
+import { sha256 } from "./SourceForm";
 
+const sameSchema = z.array(z.object({ id: z.string(), sameAsLatest: z.boolean() }));
 export const changeLabels: Record<string, string> = {
   sheet_added: "시트 추가",
   sheet_removed: "시트 삭제",
@@ -256,6 +258,7 @@ export function FileVersions({
   const [sheet, setSheet] = useState(0);
   const [uploading, setUploading] = useState(startUploading);
   const [file, setFile] = useState<File | null>(null);
+  const [same, setSame] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [checking, setChecking] = useState<string[]>([]);
@@ -382,6 +385,19 @@ export function FileVersions({
     setError("");
     setStatus("");
     try {
+      if (!same) {
+        // shortcut: 같은 내용 조회는 비슷한 업무 5건까지만 보고, 실패하면 묻지 않고 올린다. 반드시 막아야 하면 서버에서 확인한다.
+        const params = new URLSearchParams({ fileName: file.name, sha256: await sha256(file) });
+        const found = await http
+          .get(`/api/sources/similar?${params}`)
+          .json()
+          .then((value) => sameSchema.parse(value))
+          .catch(() => []);
+        if (found.some((s) => s.id === id && s.sameAsLatest)) {
+          setSame(true);
+          return;
+        }
+      }
       const body = new FormData();
       body.set("file", file);
       body.set("expectedRevision", String(list[0].revision));
@@ -403,6 +419,7 @@ export function FileVersions({
       setSheet(0);
       setUploading(false);
       setFile(null);
+      setSame(false);
       setStatus(
         next.compareStatus === "compared"
           ? `v${next.revision}를 저장했습니다. 바뀐 부분 ${next.changes.length}건에 질문 ${next.questions.length}개를 만들었습니다. 연결된 매뉴얼은 재검토가 필요합니다.`
@@ -517,7 +534,10 @@ export function FileVersions({
               id="revision-file"
               type="file"
               accept={`.${uploadingType}`}
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              onChange={(e) => {
+                setFile(e.target.files?.[0] ?? null);
+                setSame(false);
+              }}
               aria-describedby="revision-help"
             />
             <p id="revision-help" className="help">
@@ -527,15 +547,24 @@ export function FileVersions({
                 : " 원본·추출 본문·표 값·OCR 결과는 자동으로 AI에 보내지 않습니다. 글꼴·배치·이미지는 비교하지 않습니다."}
               제목·설명·답변에 개인정보나 기밀이 없는지 확인하세요.
             </p>
+            {same && (
+              <p className="notice" role="status">
+                고른 파일은 지금 최신 버전(v{list[0]?.revision})과 내용이 같습니다. 올리면 바뀐
+                부분이 없는 버전이 하나 더 생깁니다. 다른 파일을 고르거나, 맞다면 그대로 올리세요.
+              </p>
+            )}
             <div className="actions">
               <button type="submit" disabled={busy || !file || !list[0]}>
-                {busy ? "비교하고 있습니다…" : "올리고 비교하기"}
+                {busy ? "비교하고 있습니다…" : same ? "그래도 올리기" : "올리고 비교하기"}
               </button>
               <button
                 type="button"
                 className="secondary"
                 disabled={busy}
-                onClick={() => setUploading(false)}
+                onClick={() => {
+                  setUploading(false);
+                  setSame(false);
+                }}
               >
                 취소
               </button>
