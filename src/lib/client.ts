@@ -227,6 +227,8 @@ export async function read<T>(path: string, schema: z.ZodType<T>, reader = false
     await http.get(path, { headers: reader ? { "x-ghost-role": "reader" } : {} }).json(),
   );
 }
+// 로그인이 풀렸을 때 붙는 안내. 화면은 이 문구로 로그인 단추를 보여 줄지 정한다.
+export const loginAgain = " 로그인 화면에서 다시 로그인해 주세요.";
 export async function message(error: unknown): Promise<string> {
   if (error instanceof HTTPError) {
     const body = z
@@ -241,7 +243,7 @@ export async function message(error: unknown): Promise<string> {
         : error.response.status === 429
           ? " 잠시 후 다시 시도하세요."
           : error.response.status === 401 && body.data?.error.code !== "invalid_credentials"
-            ? " 로그인 화면에서 다시 로그인해 주세요."
+            ? loginAgain
             : "";
     return (body.success ? body.data.error.message : "요청을 처리할 수 없습니다.") + instruction;
   }

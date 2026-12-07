@@ -1,3 +1,4 @@
+export const metadata = { title: "이용약관 안내 · GhostManual" };
 export default function Page() {
   return (
     <article className="prose">
