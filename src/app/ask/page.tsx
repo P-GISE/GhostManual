@@ -1,4 +1,6 @@
 import { QuestionForm } from "../../components/QuestionForm";
+
+export const metadata = { title: "질문하기 · GhostManual" };
 export default function Page() {
   return (
     <div className="prose">

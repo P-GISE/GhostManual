@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { http, message } from "../lib/client";
+import { LoginAgain } from "./LoginAgain";
 import { useCurrentWorkspace } from "./Teams";
 import { templateStatusText } from "./TemplateList";
+import { usePageTitle } from "./usePageTitle";
 import { useUnsavedChanges } from "./useUnsavedChanges";
 
 const itemShape = { name: z.string(), guide: z.string(), kind: z.enum(["text", "list"]) };
@@ -31,6 +33,7 @@ export function TemplateDetail({ id }: { readonly id: string }) {
   const workspace = useCurrentWorkspace();
   const list = workspace?.name ? `/teams/${workspace.id}?tab=forms` : "/templates";
   const [template, setTemplate] = useState<Template | null>(null);
+  usePageTitle(template?.name);
   const [error, setError] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -124,9 +127,16 @@ export function TemplateDetail({ id }: { readonly id: string }) {
     });
   if (!template)
     return error ? (
-      <p className="error" role="alert">
-        {error}
-      </p>
+      <>
+        <p className="error" role="alert">
+          {error}
+        </p>
+        <p>
+          <LoginAgain error={error}>
+            <Link href="/library">내 문서함으로</Link>
+          </LoginAgain>
+        </p>
+      </>
     ) : (
       <p className="loading" role="status">
         양식을 불러오고 있습니다.

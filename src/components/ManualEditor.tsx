@@ -12,8 +12,10 @@ import {
 } from "../lib/client";
 import { type ManualDraft, ManualDraftSchema } from "../lib/schemas";
 import { NOT_APPLICABLE, toSections, withSection } from "../lib/sections";
+import { LoginAgain } from "./LoginAgain";
 import { ManualCitationPanel } from "./ManualCitationPanel";
 import { ManualContent } from "./ManualContent";
+import { usePageTitle } from "./usePageTitle";
 import { useUnsavedChanges } from "./useUnsavedChanges";
 
 const lines = (list: readonly string[]) => list.map((line) => line.trim()).filter(Boolean);
@@ -26,6 +28,7 @@ function rawItems(draft: ManualDraft, id: string): readonly string[] {
 export function ManualEditor({ id }: { readonly id: string }) {
   const [manual, setManual] = useState<Manual | null>(null);
   const [draft, setDraft] = useState<ManualDraft | null>(null);
+  usePageTitle(manual && `${manual.draft.title} 수정`);
   const [source, setSource] = useState<Source | null>(null);
   const [reviewedSource, setReviewedSource] = useState(false);
   const [error, setError] = useState("");
@@ -106,7 +109,20 @@ export function ManualEditor({ id }: { readonly id: string }) {
     }
   }
   if (!draft || !manual || !source)
-    return <p role="status">{error || "매뉴얼 초안을 불러오고 있습니다."}</p>;
+    return error ? (
+      <>
+        <p className="error" role="alert">
+          {error}
+        </p>
+        <p>
+          <LoginAgain error={error}>
+            <Link href="/library">내 문서함으로</Link>
+          </LoginAgain>
+        </p>
+      </>
+    ) : (
+      <p role="status">매뉴얼 초안을 불러오고 있습니다.</p>
+    );
   const currentParagraphs = source.text
     .split(/\n\s*\n/)
     .filter((p) => p.trim())

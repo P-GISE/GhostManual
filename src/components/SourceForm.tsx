@@ -21,7 +21,7 @@ type Similar = z.infer<typeof similarSchema>;
 const titlesSchema = z.object({
   teams: z.array(z.object({ works: z.array(z.object({ title: z.string() })) })),
 });
-async function sha256(file: File) {
+export async function sha256(file: File) {
   const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -250,10 +250,10 @@ export function SourceForm() {
           )}
         </div>
         <p id="file-help" className="help">
-          엑셀·DOCX·HWPX·PPTX·CSV·HWP(v5)·DOC·PPT·PDF(최대 5 MB)는 원본과 버전을 보관하고 추출한
-          내용을 비교합니다. 변환·OCR은 처리 시간이 걸리며 완료 전에는 다운로드·게시할 수 없습니다.
+          엑셀·DOCX·HWPX·PPTX·CSV·HWP·DOC·PPT·PDF(최대 5 MB)는 원본과 버전을 보관하고 추출한 내용을
+          비교합니다. 변환과 글자 인식은 처리 시간이 걸리며 완료 전에는 다운로드·게시할 수 없습니다.
           매크로·암호 파일은 올릴 수 없습니다. CSV는 UTF-8 파일을 사용하세요. TXT·Markdown(UTF-8,
-          최대 256 KiB)은 텍스트로 등록합니다.
+          최대 256 KB)은 텍스트로 등록합니다.
         </p>
         {file ? (
           <p className="notice" role="status">

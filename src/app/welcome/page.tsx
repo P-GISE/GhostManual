@@ -1,6 +1,8 @@
 import { WelcomeForm } from "../../components/AuthForm";
 import { safeNextPath } from "../../lib/next-path";
 
+export const metadata = { title: "약관 동의 · GhostManual" };
+
 export default async function Page({
   searchParams,
 }: {

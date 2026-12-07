@@ -3,9 +3,11 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { http, message, read } from "../lib/client";
+import { LoginAgain } from "./LoginAgain";
 import { TeamProgress } from "./TeamProgress";
 import { roleText, workspacesSchema } from "./Teams";
 import { TemplateList } from "./TemplateList";
+import { usePageTitle } from "./usePageTitle";
 
 const teamSchema = z.object({
   id: z.uuid(),
@@ -38,6 +40,7 @@ type TabId = (typeof tabs)[number]["id"];
 // 팀 관리 화면. 팀원·진행 현황·양식·설정을 탭으로 묶는다. 업무 목록은 내 문서함에 있다. 주소의 ?tab= 으로 탭을, ?created=1 로 만든 직후 안내를 연다.
 export function TeamPage({ id }: { readonly id: string }) {
   const [team, setTeam] = useState<Team | null>(null);
+  usePageTitle(team?.name);
   const [tab, setTab] = useState<TabId | null>(null);
   const [created, setCreated] = useState(false);
   // 세션 정렬을 마친 현재 팀에서만 목록을 표시하고 변경 작업을 허용한다.
@@ -204,7 +207,9 @@ export function TeamPage({ id }: { readonly id: string }) {
           {error}
         </p>
         <p>
-          <Link href="/library">내 문서함으로</Link>
+          <LoginAgain error={error}>
+            <Link href="/library">내 문서함으로</Link>
+          </LoginAgain>
         </p>
       </>
     ) : (
@@ -268,6 +273,7 @@ export function TeamPage({ id }: { readonly id: string }) {
         >
           초대 메일 보내기
         </button>
+        {!email.trim() && <span className="help">이메일을 입력해야 보낼 수 있습니다.</span>}
       </div>
       {team.invites.length > 0 && (
         <>
@@ -347,7 +353,8 @@ export function TeamPage({ id }: { readonly id: string }) {
       )}
       {created && admin ? (
         <>
-          <p className="notice">
+          {/* 초대 등 다른 일을 마치면 그 결과 안내만 남긴다. */}
+          <p className="notice" hidden={!!saved}>
             <strong>{team.name} 문서함을 만들었습니다.</strong> 함께 쓸 사람을 초대하거나 첫 업무를
             올리세요. 혼자 써도 됩니다.
           </p>
@@ -548,6 +555,9 @@ export function TeamPage({ id }: { readonly id: string }) {
                       >
                         이름 저장
                       </button>
+                      {(!name.trim() || name.trim() === team.name) && (
+                        <span className="help">이름을 바꿔야 저장할 수 있습니다.</span>
+                      )}
                     </div>
                   </section>
                 )}

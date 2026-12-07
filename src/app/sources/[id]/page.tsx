@@ -1,4 +1,6 @@
 import { SourceDetail } from "../../../components/SourceDetail";
+
+export const metadata = { title: "업무 · GhostManual" };
 export default async function Page({
   params,
   searchParams,

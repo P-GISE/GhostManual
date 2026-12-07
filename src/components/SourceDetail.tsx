@@ -16,9 +16,11 @@ import {
 } from "../lib/client";
 import { type ManualDraft, SourceInputSchema } from "../lib/schemas";
 import { FileVersions } from "./FileVersions";
+import { LoginAgain } from "./LoginAgain";
 import { SourceDelete } from "./SourceDelete";
 import { SourceMove } from "./SourceMove";
 import { switchWorkspace } from "./Teams";
+import { usePageTitle } from "./usePageTitle";
 import { useUnsavedChanges } from "./useUnsavedChanges";
 
 const readyTemplatesSchema = z.array(
@@ -46,6 +48,7 @@ export function SourceDetail({
   const router = useRouter();
   const [reader, setReader] = useState(false);
   const [source, setSource] = useState<Source | null>(null);
+  usePageTitle(source?.title);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [editing, setEditing] = useState(false);
@@ -276,7 +279,9 @@ export function SourceDetail({
               {error}
             </p>
             <p>
-              <Link href="/library">내 문서함으로</Link>
+              <LoginAgain error={error}>
+                <Link href="/library">내 문서함으로</Link>
+              </LoginAgain>
             </p>
           </>
         ) : (
@@ -484,14 +489,16 @@ export function SourceDetail({
                   </section>
                 ))}
               {!reader && (
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={busy}
-                  onClick={() => setEditing(true)}
-                >
-                  원본 수정
-                </button>
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() => setEditing(true)}
+                  >
+                    원본 수정
+                  </button>
+                </div>
               )}
             </>
           )}
