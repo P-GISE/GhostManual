@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { z } from "zod";
-import { http, message, read, versionedFilePattern } from "../lib/client";
+import { http, message, versionedFilePattern } from "../lib/client";
 import { SourceInputSchema } from "../lib/schemas";
 import { useCurrentWorkspace } from "./Teams";
 import { useUnsavedChanges } from "./useUnsavedChanges";
@@ -45,7 +45,8 @@ export function SourceForm() {
   }
   // Suggest a new version only among sources with the same file format.
   async function register(asNewSource: boolean) {
-    if (busy) return;
+    if (busy || !workspace) return;
+    const headers = { "x-ghost-workspace-id": workspace.id };
     const request = ++lookup.current;
     setError("");
     if (!file && !SourceInputSchema.safeParse({ title, text }).success) {
@@ -65,7 +66,9 @@ export function SourceForm() {
           title,
           sha256: digest,
         });
-        const found = await read(`/api/sources/similar?${params}`, similarSchema);
+        const found = similarSchema.parse(
+          await http.get(`/api/sources/similar?${params}`, { headers }).json(),
+        );
         if (request !== lookup.current) {
           setBusy(false);
           return;
@@ -81,8 +84,8 @@ export function SourceForm() {
         const body = new FormData();
         body.set("title", title);
         body.set("file", file);
-        result = await http.post("/api/sources", { body }).json();
-      } else result = await http.post("/api/sources", { json: { title, text } }).json();
+        result = await http.post("/api/sources", { body, headers }).json();
+      } else result = await http.post("/api/sources", { json: { title, text }, headers }).json();
       const source = z.object({ id: z.uuid() }).parse(result);
       setSubmitted(true);
       router.push(`/sources/${source.id}`);
@@ -92,14 +95,17 @@ export function SourceForm() {
     }
   }
   async function addVersion(target: Similar[number]) {
-    if (!file || busy) return;
+    if (!file || busy || !workspace) return;
+    const headers = { "x-ghost-workspace-id": workspace.id };
     setBusy(true);
     setError("");
     try {
       const body = new FormData();
       body.set("file", file);
       body.set("expectedRevision", String(target.revision));
-      await http.post(`/api/sources/${target.id}/revisions`, { body, timeout: 60000 }).json();
+      await http
+        .post(`/api/sources/${target.id}/revisions`, { body, headers, timeout: 60000 })
+        .json();
       setSubmitted(true);
       router.push(`/sources/${target.id}`);
     } catch (e) {

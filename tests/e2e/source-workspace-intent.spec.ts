@@ -61,7 +61,7 @@ for (const format of ["text", "txt"] as const) {
       );
       await page.getByRole("button", { name: "업무 등록", exact: true }).click();
       const response = await pending;
-      const body: unknown = await response.json();
+      const body = (await response.json()) as { error?: { code?: string } };
       const otherAfter = await sources();
       await switchTo(selected);
       const selectedAfter = await sources();
@@ -74,9 +74,9 @@ for (const format of ["text", "txt"] as const) {
         }),
         contentType: "application/json",
       });
-      expect.soft(otherAfter).toEqual([]);
-      expect.soft(selectedAfter).toEqual([]);
-      expect.soft(body).toMatchObject({ error: { code: "workspace_changed" } });
+      expect.soft(otherAfter.length).toBe(0);
+      expect.soft(selectedAfter.length).toBe(0);
+      expect.soft(body.error?.code).toBe("workspace_changed");
       expect(response.status()).toBe(409);
       expect(response.headers()["cache-control"]).toContain("private");
       expect(response.headers()["cache-control"]).toContain("no-store");
