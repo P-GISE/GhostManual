@@ -1,6 +1,7 @@
 import { ZodError } from "zod";
 import { AppError } from "./errors.ts";
 import { requireSession } from "./session.ts";
+import { WorkspaceIdSchema } from "./types.ts";
 export const responseHeaders = {
   "Cache-Control": "private, no-store, max-age=0",
   "Referrer-Policy": "no-referrer",
@@ -58,7 +59,15 @@ export async function requestSession(
     request.headers.get("x-ghost-role") === "reader" ||
     new URL(request.url).searchParams.get("view") === "shared";
   const name = reader ? "gm_reader" : "gm_owner";
-  return requireSession(readCookie(request, name), options);
+  const ctx = await requireSession(readCookie(request, name), options);
+  const intendedWorkspace = request.headers.get("x-ghost-workspace-id");
+  if (intendedWorkspace !== null && WorkspaceIdSchema.parse(intendedWorkspace) !== ctx.workspaceId)
+    throw new AppError(
+      "workspace_changed",
+      409,
+      "문서함이 바뀌었습니다. 내 문서함에서 등록할 팀을 다시 선택해 주세요.",
+    );
+  return ctx;
 }
 export function readCookie(request: Request, name: "gm_owner" | "gm_reader"): string {
   return (
