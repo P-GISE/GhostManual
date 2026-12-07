@@ -10,6 +10,11 @@
   .editor-form {
     padding: 24px;
   }
+  /* 버전 기록과 버전 내용이 한 줄에 못 들어가는 폭에서는 버전 기록도 전체 폭을 쓴다. */
+  .version-layout > .panel {
+    flex-basis: 100%;
+    max-width: none;
+  }
 }
 @media (max-width: 760px) {
   :root {
@@ -18,27 +23,43 @@
   .shell-header {
     flex-direction: column;
     align-items: stretch;
-    gap: 16px;
-    padding-block: 20px 14px;
+    gap: 8px;
+    padding-block: 14px 10px;
   }
   .brand {
     align-self: flex-start;
     font-size: 21px;
   }
+  /* 메뉴와 계정을 한 줄에 놓아 머리글이 화면을 덜 차지하게 한다. 좁으면 계정이 아래로 내려간다. */
   nav {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
+    flex-wrap: wrap;
+    gap: 4px;
   }
   nav a {
-    justify-content: center;
-    padding-inline: 8px;
+    padding-inline: 10px;
     font-size: 13px;
   }
   nav > .account,
-  nav > a:last-child:nth-child(4) {
-    grid-column: 1 / -1;
-    justify-content: flex-end;
+  nav > a:last-child {
+    margin-left: auto;
+  }
+  .account {
+    min-width: 0;
+  }
+  nav .account-name {
+    display: inline-block;
+    max-width: 9em;
+    line-height: 26px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .account button {
+    min-height: 44px;
+  }
+  /* 떠 있는 질문하기 단추가 본문 마지막 줄을 가리지 않게 아래를 비운다. */
+  main:has(.chat-launcher) {
+    padding-bottom: 110px;
   }
   main {
     padding-block: 30px 48px;

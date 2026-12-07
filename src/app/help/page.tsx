@@ -60,7 +60,7 @@ const formats = [
   {
     name: "TXT·Markdown",
     files: ".txt .md .markdown",
-    body: "파일 내용을 글로 쓴 업무로 등록합니다. 256 KiB까지 올릴 수 있습니다.",
+    body: "파일 내용을 글로 쓴 업무로 등록합니다. 256 KB까지 올릴 수 있습니다.",
   },
 ] as const;
 

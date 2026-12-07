@@ -1,6 +1,8 @@
 import { SignupForm } from "../../components/AuthForm";
 import { safeNextPath } from "../../lib/next-path";
 
+export const metadata = { title: "가입 · GhostManual" };
+
 export const dynamic = "force-dynamic";
 
 export default async function Page({

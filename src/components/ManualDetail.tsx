@@ -14,9 +14,11 @@ import {
 } from "../lib/client";
 import { blockingSections, toSections } from "../lib/sections";
 import { FileHistory } from "./FileHistory";
+import { LoginAgain } from "./LoginAgain";
 import { ManualChat } from "./ManualChat";
 import { ManualContent } from "./ManualContent";
 import { ManualVersionComparison } from "./ManualVersionComparison";
+import { usePageTitle } from "./usePageTitle";
 
 const sharingSchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("private") }),
@@ -31,6 +33,7 @@ export function ManualDetail({
   readonly reader?: boolean;
 }) {
   const [manual, setManual] = useState<Manual | null>(null);
+  usePageTitle((reader ? manual?.published?.content : manual?.draft)?.title);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState("");
@@ -109,7 +112,9 @@ export function ManualDetail({
           {error}
         </p>
         <p>
-          <Link href="/library">내 문서함으로</Link>
+          <LoginAgain error={error}>
+            <Link href="/library">내 문서함으로</Link>
+          </LoginAgain>
         </p>
       </>
     ) : (

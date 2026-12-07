@@ -45,6 +45,8 @@ export function AccountPage() {
 
   useEffect(() => {
     active.current = true;
+    // 팀 화면처럼 주소의 ?tab= 으로 탭을 유지한다.
+    if (new URLSearchParams(window.location.search).get("tab") === "settings") setTab("settings");
     http
       .get("/api/me", { cache: "no-store" })
       .json()
@@ -144,12 +146,16 @@ export function AccountPage() {
         await loadLeadTeams();
       }
     });
+  function choose(next: (typeof tabs)[number]["id"]) {
+    setTab(next);
+    window.history.replaceState(null, "", `?tab=${next}`);
+  }
   // Arrow keys move between tabs as in the WAI-ARIA tabs pattern.
   function onKey(event: React.KeyboardEvent, index: number) {
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
     const next = tabs[(index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
     if (!next) return;
-    setTab(next.id);
+    choose(next.id);
     document.getElementById(`tab-${next.id}`)?.focus();
   }
   const percent = profile ? Math.round((profile.usage.bytes / profile.usage.limitBytes) * 100) : 0;
@@ -166,7 +172,7 @@ export function AccountPage() {
             aria-selected={tab === t.id}
             aria-controls={`panel-${t.id}`}
             tabIndex={tab === t.id ? 0 : -1}
-            onClick={() => setTab(t.id)}
+            onClick={() => choose(t.id)}
             onKeyDown={(e) => onKey(e, index)}
           >
             {t.label}

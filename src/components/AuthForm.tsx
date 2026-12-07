@@ -114,6 +114,25 @@ function PasswordField({
 }
 
 // Follows Google's sign-in button branding: white surface, gray outline, multicolor G.
+// 이미 로그인한 사람에게 알린다. 다른 계정으로 가입·로그인하는 흐름은 막지 않는다.
+function SignedInNotice() {
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    http
+      .get("/api/me", { cache: "no-store" })
+      .json()
+      .then((body) => {
+        const user = z.object({ name: z.string() }).safeParse(body);
+        if (user.success) setName(user.data.name);
+      })
+      .catch(() => {});
+  }, []);
+  return name ? (
+    <p className="notice">
+      {name} 님으로 이미 로그인되어 있습니다. <Link href="/library">내 문서함으로</Link>
+    </p>
+  ) : null;
+}
 function GoogleButton({ next, divider }: { readonly next: string; readonly divider: string }) {
   return (
     <>
@@ -217,6 +236,7 @@ export function LoginForm({
     <section className="prose">
       <span className="eyebrow">로그인</span>
       <h1>GhostManual 로그인</h1>
+      <SignedInNotice />
       {notice && (
         <p className="notice" role="status">
           {notice}
@@ -325,6 +345,7 @@ export function SignupForm({ google, next }: { readonly google: boolean; readonl
     <section className="prose">
       <span className="eyebrow">가입</span>
       <h1>GhostManual 시작하기</h1>
+      <SignedInNotice />
       <p className="muted">
         {google
           ? "Google 계정으로 바로 시작하거나, 이메일로 가입하세요. 이메일 가입은 인증 메일을 거칩니다."
@@ -572,7 +593,16 @@ export function WelcomeForm({ next }: { readonly next: string }) {
       .json()
       .then((body) => setUser(z.object({ name: z.string(), email: z.string() }).parse(body)))
       .catch(async (e) => setError(await message(e)));
-  }, []);
+    // 이미 동의한 계정이 이 주소를 직접 열면 동의 폼 대신 원래 가려던 곳으로 보낸다.
+    http
+      .get("/api/session", { cache: "no-store" })
+      .json()
+      .then((body) => {
+        if (z.object({ termsRequired: z.literal(false) }).safeParse(body).success)
+          window.location.replace(next);
+      })
+      .catch(() => {});
+  }, [next]);
   async function start(event: FormEvent) {
     event.preventDefault();
     setBusy(true);

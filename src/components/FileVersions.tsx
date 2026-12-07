@@ -111,6 +111,9 @@ function FollowupCard({
             >
               넘어가기
             </button>
+            {!followupAnswer.trim() && (
+              <span className="help">답을 입력해야 저장할 수 있습니다.</span>
+            )}
           </div>
         </>
       ) : (
@@ -203,6 +206,7 @@ function QuestionCard({
             >
               건너뛰기
             </button>
+            {!answer.trim() && <span className="help">답변을 입력해야 저장할 수 있습니다.</span>}
           </div>
         </>
       ) : (
@@ -533,6 +537,7 @@ export function FileVersions({
             <input
               id="revision-file"
               type="file"
+              disabled={busy}
               accept={`.${uploadingType}`}
               onChange={(e) => {
                 setFile(e.target.files?.[0] ?? null);
@@ -568,6 +573,7 @@ export function FileVersions({
               >
                 취소
               </button>
+              {!file && <span className="help">파일을 골라야 올릴 수 있습니다.</span>}
             </div>
           </form>
         ) : (

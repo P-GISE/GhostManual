@@ -1,6 +1,8 @@
 import { LoginForm } from "../../components/AuthForm";
 import { safeNextPath } from "../../lib/next-path";
 
+export const metadata = { title: "로그인 · GhostManual" };
+
 const notices: Record<string, string> = {
   invalid_link:
     "인증 링크가 만료됐거나 이미 사용됐습니다. 로그인하거나 인증 메일을 다시 받아 주세요.",

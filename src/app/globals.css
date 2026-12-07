@@ -110,12 +110,13 @@ input[type="file"] {
 }
 input[type="file"]::file-selector-button {
   margin-right: 12px;
-  padding: 5px 10px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg);
+  padding: 8px 14px;
+  border: 1px solid #cbd4cc;
+  border-radius: 6px;
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
 }
 input[type="checkbox"],
@@ -742,6 +743,7 @@ select {
 .version-item {
   width: 100%;
   display: grid;
+  justify-content: stretch;
   gap: 2px;
   text-align: left;
   font-weight: 400;
@@ -1820,6 +1822,13 @@ button.danger:hover:not(:disabled) {
   font-size: 13px;
 }
 /* 좁은 본문 화면에서는 위치 표시도 본문 폭에 맞춘다. */
+/* 누르기 쉽게 링크의 위아래를 넓힌다. */
+.crumb a,
+.team-crumb a,
+.source-text + a {
+  display: inline-block;
+  padding-block: 6px;
+}
 .crumb:has(+ .prose) {
   max-width: 760px;
   margin-inline: auto;
