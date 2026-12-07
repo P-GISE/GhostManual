@@ -6,6 +6,9 @@ export default function Page() {
     <article className="prose">
       <span className="eyebrow">공개 시연 안내</span>
       <h1>이용약관 안내</h1>
+      <p className="notice">
+        2026년 12월 8일 안내: AI 처리에 관한 설명을 실제 동작에 맞춰 보완했습니다.
+      </p>
       <div className="notice">개인정보와 회사 기밀을 입력하지 않는 공개 시연 서비스입니다.</div>
       <h2>서비스 범위</h2>
       <p>
@@ -46,7 +49,7 @@ export default function Page() {
       <p>
         GhostManual 운영 담당: <a href="mailto:paki01701@gmail.com">paki01701@gmail.com</a>
       </p>
-      <p className="help">적용일: 2026년 10월 6일</p>
+      <p className="help">적용일: 2026년 12월 8일 (AI 처리 설명 보완)</p>
     </article>
   );
 }
