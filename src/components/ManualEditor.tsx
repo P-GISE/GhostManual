@@ -31,7 +31,8 @@ export function ManualEditor({ id }: { readonly id: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState("");
-  useUnsavedChanges(!!draft && !!manual && JSON.stringify(draft) !== JSON.stringify(manual.draft));
+  const dirty = !!draft && !!manual && JSON.stringify(draft) !== JSON.stringify(manual.draft);
+  useUnsavedChanges(dirty);
   useEffect(() => {
     read(`/api/manuals/${id}`, manualSchema)
       .then(async (m) => {
@@ -42,6 +43,15 @@ export function ManualEditor({ id }: { readonly id: string }) {
       })
       .catch(async (e) => setError(await message(e)));
   }, [id]);
+  // 저장 막대 뒤에 걸친 입력칸은 초점이 갈 때 막대 위로 올린다(여백은 scroll-padding-bottom).
+  useEffect(() => {
+    const lift = (event: FocusEvent) => {
+      if (event.target instanceof HTMLElement && event.target.closest(".split"))
+        event.target.scrollIntoView({ block: "nearest" });
+    };
+    document.addEventListener("focusin", lift);
+    return () => document.removeEventListener("focusin", lift);
+  }, []);
   async function save() {
     if (!manual || !draft || !source) return;
     if (source.revisionId !== manual.sourceRevisionId && !reviewedSource) {
@@ -137,16 +147,6 @@ export function ManualEditor({ id }: { readonly id: string }) {
         <p role="alert" className="error">
           현재 원본과 일치하지 않는 인용 {invalidReferences.length}개가 있습니다. 원본과 비교하여
           수정하거나 삭제하세요.
-        </p>
-      )}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {saved && (
-        <p className="notice" role="status">
-          {saved}
         </p>
       )}
       {empty.length > 0 && (
@@ -258,14 +258,6 @@ export function ManualEditor({ id }: { readonly id: string }) {
               한 줄에 한 항목. 비어 있는 줄은 저장할 때 제외됩니다.
             </p>
           </div>
-          <div className="actions">
-            <button type="button" disabled={busy || invalidReferences.length > 0} onClick={save}>
-              {busy ? "저장 중…" : "초안 저장"}
-            </button>
-            <Link className="button secondary" href={`/manuals/${id}`}>
-              검수 화면
-            </Link>
-          </div>
         </section>
         <aside>
           <ManualCitationPanel
@@ -278,6 +270,29 @@ export function ManualEditor({ id }: { readonly id: string }) {
           <h2>현재 초안 미리보기</h2>
           <ManualContent content={draft} />
         </aside>
+      </div>
+      {/* 긴 화면 어디서든 저장하고 결과를 바로 볼 수 있게 화면 아래에 붙여 둔다. */}
+      <div className="actions save-bar">
+        <button type="button" disabled={busy || invalidReferences.length > 0} onClick={save}>
+          {busy ? "저장 중…" : "초안 저장"}
+        </button>
+        <Link className="button secondary" href={`/manuals/${id}`}>
+          검수 화면
+        </Link>
+        {error ? (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        ) : invalidReferences.length > 0 ? (
+          <p className="help">맞지 않는 인용을 고치거나 지워야 저장할 수 있습니다.</p>
+        ) : (
+          saved &&
+          !dirty && (
+            <p className="notice" role="status">
+              {saved}
+            </p>
+          )
+        )}
       </div>
     </>
   );

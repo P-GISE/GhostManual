@@ -563,6 +563,24 @@ summary::marker {
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  margin-inline: calc(var(--gutter) * -1);
+  padding: 12px var(--gutter) calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+.save-bar p {
+  flex: 1 1 240px;
+  margin: 0;
+  padding-block: 9px;
+}
+/* 붙어 있는 저장 막대가 초점이 간 입력칸을 가리지 않게 한다. */
+html:has(.save-bar) {
+  scroll-padding-bottom: 140px;
+}
 
 .evidence-panel details:last-child {
   border-bottom: 0;

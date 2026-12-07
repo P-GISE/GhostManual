@@ -10,6 +10,8 @@ test("owner can clear optional lists and cancel unsaved navigation", async ({ pa
     page.getByRole("heading", { name: "신입 구성원 업무 계정 발급", level: 1 }),
   ).toBeVisible();
   await page.getByRole("link", { name: "초안 수정", exact: true }).click();
+  // 저장 단추는 긴 화면의 맨 위에서도 보인다.
+  await expect(page.getByRole("button", { name: "초안 저장", exact: true })).toBeInViewport();
   await page.getByLabel("준비 자료", { exact: true }).fill("");
   await page.getByLabel("미확인 항목", { exact: true }).fill("\n   \n");
   const editUrl = page.url();
@@ -23,7 +25,7 @@ test("owner can clear optional lists and cancel unsaved navigation", async ({ pa
   await page.getByRole("button", { name: "초안 저장", exact: true }).click();
   await expect(
     page.getByText("초안을 저장했습니다. 검수 후 게시할 수 있습니다.", { exact: true }),
-  ).toBeVisible();
+  ).toBeInViewport();
   await page.reload();
   await expect(page.getByLabel("준비 자료", { exact: true })).toHaveValue("");
   await expect(page.getByLabel("미확인 항목", { exact: true })).toHaveValue("");
