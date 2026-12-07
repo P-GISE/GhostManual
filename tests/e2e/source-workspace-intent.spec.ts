@@ -81,7 +81,9 @@ for (const format of ["text", "txt"] as const) {
       expect(response.headers()["cache-control"]).toContain("private");
       expect(response.headers()["cache-control"]).toContain("no-store");
       await expect(page).toHaveURL(/\/sources\/new$/);
-      await expect(page.getByRole("alert")).toBeVisible();
+      await expect(
+        page.getByRole("alert").filter({ hasText: "문서함이 바뀌었습니다." }),
+      ).toBeVisible();
       await expect(page.getByLabel("업무 제목", { exact: true })).toHaveValue(title);
       if (format === "text")
         await expect(page.getByLabel("업무 내용", { exact: true })).toHaveValue(text);

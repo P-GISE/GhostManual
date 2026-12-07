@@ -62,7 +62,9 @@ test("a stale file form cannot look up candidates from the other tab's team", as
     expect(((await response.json()) as { error?: { code?: string } }).error?.code).toBe(
       "workspace_changed",
     );
-    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "문서함이 바뀌었습니다." }),
+    ).toBeVisible();
     await expect(page.getByRole("group", { name: "기존 업무의 새 버전인가요?" })).toHaveCount(0);
     await expect(page.getByLabel("업무 제목", { exact: true })).toHaveValue("합성 새 등록 요청");
     expect(
@@ -114,7 +116,9 @@ for (const action of ["new", "revision"] as const) {
       expect(((await response.json()) as { error?: { code?: string } }).error?.code).toBe(
         "workspace_changed",
       );
-      await expect(page.getByRole("alert")).toBeVisible();
+      await expect(
+        page.getByRole("alert").filter({ hasText: "문서함이 바뀌었습니다." }),
+      ).toBeVisible();
       expect((await sources(secondTab)).length).toBe(0);
       await switchTo(secondTab, selected);
       const selectedSources = await sources(secondTab);
