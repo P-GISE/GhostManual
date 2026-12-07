@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signUpAndVerify, usePersonalSession } from "./helpers";
+import { createTeam, signUpAndVerify, usePersonalSession } from "./helpers";
 
 test("my library shows every team's work and opens it in the right team", async ({ page }) => {
   await signUpAndVerify(page, undefined, "허브 담당자", false);
@@ -52,4 +52,129 @@ test("my library shows every team's work and opens it in the right team", async 
   await expect(page.getByRole("heading", { name: "허브에서 볼 업무" })).toBeVisible();
   // 업무 화면 머리의 위치 표시가 지금 어느 팀인지 알려 준다.
   await expect(page.locator(".crumb")).toHaveText("현재 위치: 내 문서함 › 허브 팀");
+});
+
+test("registering a work with an existing title warns before creating it", async ({ page }) => {
+  await signUpAndVerify(page, undefined, "제목 담당자", false);
+  await createTeam(page, "제목 팀");
+  const fill = async () => {
+    await page.goto("/sources/new");
+    await page.getByLabel("업무 제목").fill("같은 제목 업무");
+    await page
+      .getByLabel("업무 내용", { exact: true })
+      .fill("승인을 확인한 뒤 계정을 발급하고 결과를 기록합니다. ".repeat(10));
+    await page.getByRole("button", { name: "업무 등록", exact: true }).click();
+  };
+  await fill();
+  await expect(page).toHaveURL(/\/sources\/[0-9a-f-]{36}$/);
+  const first = page.url();
+  await fill();
+  await expect(page.getByText("같은 제목의 업무가 이미 있습니다.")).toBeVisible();
+  await page.getByLabel("업무 제목").fill("같은 제목 업무 2");
+  await expect(page.getByRole("button", { name: "업무 등록", exact: true })).toBeVisible();
+  await expect(page.getByText("같은 제목의 업무가 이미 있습니다.")).toHaveCount(0);
+  await page.getByLabel("업무 제목").fill("같은 제목 업무");
+  await page.getByRole("button", { name: "업무 등록", exact: true }).click();
+  await expect(page.getByText("같은 제목의 업무가 이미 있습니다.")).toBeVisible();
+  await page.getByRole("button", { name: "같은 제목으로 등록" }).click();
+  await expect(page).toHaveURL(/\/sources\/[0-9a-f-]{36}$/);
+  expect(page.url()).not.toBe(first);
+  const listed = await page.request.get("/api/sources");
+  expect(listed.status()).toBe(200);
+  expect(((await listed.json()) as unknown[]).length).toBe(2);
+});
+
+test("a blank account name explains why save is disabled", async ({ page }) => {
+  await signUpAndVerify(page, undefined, "이름 안내 담당자", false);
+  await page.goto("/account");
+  await page.getByLabel("이름").fill(" ");
+  await expect(
+    page.getByRole("status").filter({ hasText: "이름을 입력해야 저장할 수 있습니다." }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "저장", exact: true })).toBeDisabled();
+  await page.getByLabel("이름").fill("합성 변경 이름");
+  await expect(page.getByText("이름을 입력해야 저장할 수 있습니다.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "저장", exact: true })).toBeEnabled();
+});
+
+test("duplicate title confirmation keeps the displayed team's intent after another tab switches teams", async ({
+  page,
+  context,
+}, testInfo) => {
+  await signUpAndVerify(page, undefined, "중복 등록 경합 담당자", false);
+  const selected = await createTeam(page, "중복 표시 팀");
+  const other = await createTeam(page, "중복 다른 탭 팀");
+  const secondTab = await context.newPage();
+  await secondTab.goto("/library");
+  const headers = { Origin: new URL(page.url()).origin };
+  const switchTo = async (workspaceId: string) => {
+    const switched = await secondTab.request.post("/api/session/workspace", {
+      headers,
+      data: { workspaceId },
+    });
+    expect(switched.status()).toBe(200);
+  };
+  const sourceCount = async () => {
+    const listed = await secondTab.request.get("/api/sources");
+    expect(listed.status()).toBe(200);
+    return ((await listed.json()) as unknown[]).length;
+  };
+  const title = "중복 확인 합성 업무";
+  const text = "합성 업무를 확인하고 승인 절차와 완료 결과를 기록합니다. ".repeat(10);
+  try {
+    await switchTo(selected);
+    const seeded = await secondTab.request.post("/api/sources", {
+      headers,
+      data: { title, text },
+    });
+    expect(seeded.status()).toBe(201);
+    expect(await sourceCount()).toBe(1);
+    await page.goto("/sources/new");
+    await expect(page.locator(".crumb").getByRole("link", { name: "중복 표시 팀" })).toBeVisible();
+    await page.getByLabel("업무 제목", { exact: true }).fill(title);
+    await page.getByLabel("업무 내용", { exact: true }).fill(text);
+    await page.getByRole("button", { name: "업무 등록", exact: true }).click();
+    await expect(page.getByText("같은 제목의 업무가 이미 있습니다.")).toBeVisible();
+
+    await switchTo(other);
+    expect(await sourceCount()).toBe(0);
+    await expect(page.locator(".crumb").getByRole("link", { name: "중복 표시 팀" })).toBeVisible();
+    const pending = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/sources" &&
+        response.request().method() === "POST",
+    );
+    await page.getByRole("button", { name: "같은 제목으로 등록" }).click();
+    const response = await pending;
+    const errorCode = ((await response.json()) as { error?: { code?: string } }).error?.code;
+    const otherAfter = await sourceCount();
+    await switchTo(selected);
+    const selectedAfter = await sourceCount();
+    await testInfo.attach("duplicate-confirm-workspace-intent.json", {
+      body: JSON.stringify({
+        status: response.status(),
+        errorCode,
+        intentMatches: response.request().headers()["x-ghost-workspace-id"] === selected,
+        cacheControl: response.headers()["cache-control"],
+        selectedSourcesAfter: selectedAfter,
+        otherSourcesAfter: otherAfter,
+      }),
+      contentType: "application/json",
+    });
+    expect.soft(otherAfter).toBe(0);
+    expect.soft(selectedAfter).toBe(1);
+    expect.soft(errorCode).toBe("workspace_changed");
+    expect(response.status()).toBe(409);
+    expect(response.request().headers()["x-ghost-workspace-id"]).toBe(selected);
+    expect(response.headers()["cache-control"]).toContain("private");
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    await expect(page).toHaveURL(/\/sources\/new$/);
+    await expect(
+      page.getByRole("alert").filter({ hasText: "문서함이 바뀌었습니다." }),
+    ).toBeVisible();
+    await expect(page.getByLabel("업무 제목", { exact: true })).toHaveValue(title);
+    await expect(page.getByLabel("업무 내용", { exact: true })).toHaveValue(text);
+  } finally {
+    await secondTab.close();
+  }
 });
