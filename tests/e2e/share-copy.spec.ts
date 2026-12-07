@@ -11,6 +11,56 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByText("검수 완료 · 버전 1", { exact: true })).toBeVisible();
 });
 
+for (const outcome of ["resolve", "reject"] as const) {
+  test(`a late clipboard ${outcome} cannot change the regenerated share feedback`, async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(error.name));
+    await page.evaluate((outcome) => {
+      let first = true;
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: () => {
+            if (!first) return Promise.resolve();
+            first = false;
+            return new Promise<void>((resolve, reject) => {
+              Object.defineProperty(window, "finishOldClipboardWrite", {
+                configurable: true,
+                value: () =>
+                  outcome === "resolve" ? resolve() : reject(new Error("Clipboard denied")),
+              });
+            });
+          },
+        },
+      });
+    }, outcome);
+    const firstUrl = await turnOnLinkSharing(page);
+    const copy = page.getByRole("button", { name: "링크 복사", exact: true });
+    const copied = page.getByText("복사했습니다.", { exact: true });
+    await copy.click();
+    await expect(copied).toHaveCount(0);
+    await page.getByLabel("비공개", { exact: true }).check();
+    await expect(page.getByLabel("읽기 전용 링크")).toHaveCount(0);
+    const nextUrl = await turnOnLinkSharing(page);
+    expect(nextUrl).not.toBe(firstUrl);
+    await copy.click();
+    await expect(copied).toBeVisible();
+    await expect(copy).toBeFocused();
+    await page.evaluate(async () => {
+      (window as unknown as { finishOldClipboardWrite: () => void }).finishOldClipboardWrite();
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+    });
+    await expect(copied).toBeVisible();
+    await expect(copy).toBeFocused();
+    await expect(page.getByLabel("읽기 전용 링크")).toHaveValue(nextUrl);
+    expect(pageErrors).toEqual([]);
+  });
+}
+
 test("share copy selects the complete URL without Clipboard API or unhandled errors", async ({
   page,
 }, testInfo) => {

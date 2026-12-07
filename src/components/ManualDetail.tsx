@@ -33,7 +33,7 @@ export function ManualDetail({
   const [manual, setManual] = useState<Manual | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [unknowns, setUnknowns] = useState(false);
   const [source, setSource] = useState<Source | null>(null);
@@ -316,19 +316,26 @@ export function ManualDetail({
                       <button
                         type="button"
                         className="secondary"
-                        onClick={(event) => {
+                        onClick={async (event) => {
                           const input = event.currentTarget.parentElement
                             ?.previousElementSibling as HTMLInputElement;
+                          const url = input.value;
+                          setCopiedUrl("");
                           // 복사 권한이 없는 브라우저에서는 주소를 골라 둔다.
-                          navigator.clipboard.writeText(input.value).then(
-                            () => setCopied(true),
-                            () => input.select(),
-                          );
+                          try {
+                            await navigator.clipboard.writeText(url);
+                            if (input.isConnected && input.value === url) setCopiedUrl(url);
+                          } catch {
+                            if (input.isConnected && input.value === url) {
+                              input.focus();
+                              input.select();
+                            }
+                          }
                         }}
                       >
                         링크 복사
                       </button>
-                      {copied && (
+                      {copiedUrl === new URL(sharing.url, window.location.origin).href && (
                         <span className="help" role="status">
                           복사했습니다.
                         </span>
