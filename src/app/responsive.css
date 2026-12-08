@@ -146,14 +146,11 @@
     gap: 52px;
   }
   .lp-hero,
-  .lp-steps > li {
+  .lp-examples {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
   }
-  .lp-steps > li:nth-child(even) .lp-step-text {
-    order: 0;
-  }
-  .lp-trust {
-    padding: 24px;
+  .lp-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
