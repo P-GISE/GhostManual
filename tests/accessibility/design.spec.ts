@@ -189,23 +189,43 @@ test("form placeholder remains readable against its input background", async ({ 
   ).toBeGreaterThanOrEqual(4.5);
 });
 
-test("home explains the four steps with marked examples and states measurement limits", async ({
+test("home shows four features, four steps and marked examples, then a way to start", async ({
   page,
 }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  const features = page.getByRole("list", { name: "핵심 기능" }).locator(":scope > li");
+  await expect(features).toHaveCount(4);
   const steps = page.getByRole("list", { name: "GhostManual을 쓰는 순서" }).locator(":scope > li");
   await expect(steps).toHaveCount(4);
-  // 단계마다 제목과 "예시"로 표시한 화면 조각이 하나씩 있다.
-  for (const step of await steps.all()) {
-    await expect(step.getByRole("heading", { level: 3 })).toHaveCount(1);
-    await expect(step.getByRole("figure").getByText("예시", { exact: true })).toBeVisible();
-  }
-  await expect(page.getByRole("figure")).toHaveCount(5);
-  await expect(
-    page.getByText("실제 회사 자료로 잰 값이 아닙니다.", { exact: false }),
-  ).toBeVisible();
+  for (const item of [...(await features.all()), ...(await steps.all())])
+    await expect(item.getByRole("heading", { level: 3 })).toHaveCount(1);
+  // 화면을 본뜬 조각은 모두 "예시"로 표시한다.
+  const figures = page.getByRole("figure");
+  await expect(figures).toHaveCount(3);
+  for (const figure of await figures.all())
+    await expect(figure.getByText("예시", { exact: true })).toBeVisible();
+  // 재지 않은 수치는 싣지 않는다.
+  await expect(page.getByText(/\d+[개칸] 중 \d+[개칸]/)).toHaveCount(0);
   await expect(page.getByText("준비 중")).toHaveCount(0);
+  // 시작하는 길과 자세한 설명으로 가는 길.
+  const main = page.getByRole("main");
+  await expect(main.getByRole("link", { name: "팀 문서함 만들기", exact: true })).toHaveAttribute(
+    "href",
+    "/signup",
+  );
+  await expect(main.getByRole("link", { name: "가입하고 시작하기", exact: true })).toHaveAttribute(
+    "href",
+    "/signup",
+  );
+  await expect(main.getByRole("link", { name: "로그인", exact: true })).toHaveAttribute(
+    "href",
+    "/login",
+  );
+  await expect(main.getByRole("link", { name: "도움말 보기", exact: true })).toHaveAttribute(
+    "href",
+    "/help",
+  );
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

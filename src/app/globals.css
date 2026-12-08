@@ -1565,19 +1565,6 @@ button.danger:hover:not(:disabled) {
   min-width: 0;
   line-height: 1.5;
 }
-.lp-field {
-  flex: 1 1 160px;
-  min-width: 0;
-  color: var(--muted);
-}
-.lp-fake-button {
-  padding: 4px 12px;
-  border-radius: 6px;
-  background: var(--accent);
-  color: #fff;
-  font-weight: 600;
-  white-space: nowrap;
-}
 .lp-pairs {
   display: grid;
   gap: 2px;
@@ -1601,88 +1588,46 @@ button.danger:hover:not(:disabled) {
   text-decoration: none;
   font-weight: 600;
 }
-.lp-cite {
-  display: inline-block;
-  padding: 0 6px;
-  border-radius: 5px;
-  background: var(--tint);
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 700;
-  white-space: nowrap;
-}
 .lp-unknown {
   padding: 10px 12px;
   border-radius: var(--radius);
   background: #fbf0d6;
   font-size: 13px;
 }
-.lp-ask {
-  justify-self: end;
-  max-width: 85%;
-  padding: 6px 12px;
-  border-radius: 12px 12px 2px 12px;
-  background: var(--accent);
-  color: #fff;
-}
-.lp-answer {
-  display: grid;
-  gap: 4px;
-  justify-items: start;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px 12px 12px 2px;
-  background: var(--bg);
-}
-.lp-pains,
-.lp-rules,
-.lp-roles {
+.lp-features {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 20px 28px;
+  gap: 16px;
   list-style: none;
   padding: 0;
   margin: 0;
 }
-.lp-pains li,
-.lp-rules li,
-.lp-roles li {
+.lp-features li {
   margin: 0;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
-.lp-pains li {
-  padding-top: 14px;
-  border-top: 3px solid var(--accent);
-}
-.lp-pains p,
-.lp-roles p,
-.lp-step-text > p,
-.lp-step-text ul {
+.lp-features p {
   margin: 0;
   color: var(--muted);
 }
 .lp-steps {
   display: grid;
-  gap: 48px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
   list-style: none;
   padding: 0;
-  margin: 0;
+  margin: 0 0 28px;
 }
 .lp-steps > li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  gap: 32px;
-  align-items: center;
   margin: 0;
+  padding-top: 14px;
+  border-top: 3px solid var(--accent);
 }
-.lp-steps > li:nth-child(even) .lp-step-text {
-  order: 2;
-}
-.lp-step-text {
-  display: grid;
-  gap: 10px;
-}
-.lp-step-text h3 {
-  margin: 0;
+.lp-steps h3 {
+  margin: 4px 0 0;
 }
 .lp-step-no {
   color: var(--accent);
@@ -1690,66 +1635,14 @@ button.danger:hover:not(:disabled) {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
-.lp-formats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.lp-trust {
-  padding: 40px;
-  border-radius: 12px;
-  background: #183f2c;
-  color: #fff;
-}
-/* 제목의 기본 글자색이 짙어서 짙은 바탕에서는 따로 밝힌다. */
-.lp-trust h2,
-.lp-trust h3 {
-  color: #fff;
-}
-.lp-trust .eyebrow,
-.lp-trust p,
-.lp-trust dt {
-  color: #cfe0d6;
-}
-.lp-rules p {
-  margin: 0;
-}
-.lp-measure {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px 44px;
-  margin: 32px 0 0;
-  padding-top: 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.25);
-}
-.lp-measure div {
+.lp-examples {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
 }
-.lp-measure dd {
-  margin: 0;
-  font-size: 28px;
-  font-weight: 700;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-}
-.lp-measure dt {
-  font-size: 13px;
-}
-.lp-note {
-  margin: 14px 0 0;
-  font-size: 13px;
-}
-.lp-roles li {
-  display: grid;
-  gap: 6px;
-  justify-items: start;
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-.lp-roles h3 {
-  margin: 4px 0 0;
+.lp-examples + .help {
+  margin: 20px 0 0;
 }
 .lp-final {
   padding-top: 48px;
