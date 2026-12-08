@@ -202,12 +202,15 @@ export async function generateManual(
   const input = SourceInputSchema.parse({ title: source.title, text: source.text });
   const realParagraphs = paragraphs(input.text);
   const content = { title: input.title, paragraphs: realParagraphs };
+  const evidenceInstructions =
+    " references의 paragraphId는 입력 paragraphs에 있는 id를 그대로 사용하세요. quote는 그 id의 text 한 문단 안에 실제로 존재하는 연속 문자열을 그대로 복사하세요. Markdown 기호·띄어쓰기·문단 내부 줄바꿈을 바꾸거나 서로 다른 문단을 이어 붙이지 마세요. field는 실제로 채운 출력 필드만 가리키며, 목록 위치는 0부터 시작하는 점 표기(steps.0 또는 항목id.0)를 사용하세요. 대괄호 표기나 범위 밖 번호를 쓰지 마세요.";
   const draft = template
     ? await generateTemplateDraft(
         "manual_draft",
         content,
         template,
-        " 매뉴얼 초안을 작성하세요. references는 실제 문단의 정확한 인용과 해당 필드(title, 항목 id 또는 목록 항목이면 id.0 같은 위치)를 기록하세요.",
+        " 매뉴얼 초안을 작성하세요. references는 실제 문단의 정확한 인용과 해당 필드(title, 항목 id 또는 목록 항목이면 id.0 같은 위치)를 기록하세요." +
+          evidenceInstructions,
       )
     : await generate(
         DefaultDraftSchema,
@@ -216,7 +219,8 @@ export async function generateManual(
         45000,
         16000,
         instructions +
-          " 매뉴얼 초안을 작성하세요. references는 실제 문단의 정확한 인용과 해당 필드(title, purpose 등 또는 steps.0 같은 배열 위치)를 기록하세요.",
+          " 매뉴얼 초안을 작성하세요. references는 실제 문단의 정확한 인용과 해당 필드(title, purpose 등 또는 steps.0 같은 배열 위치)를 기록하세요." +
+          evidenceInstructions,
       );
   for (const ref of draft.references) {
     const paragraph = realParagraphs.find((p) => p.id === ref.paragraphId);
