@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { progressStep, progressSteps } from "../../src/lib/task-state.ts";
+import { progressStep, progressSteps, shownManualTitle } from "../../src/lib/task-state.ts";
 
 const work = {
   id: "s",
@@ -20,4 +20,14 @@ it("names the step a task is waiting on", () => {
   expect(progressSteps[progressStep({ ...published, needsReview: true })]).toBe("검수");
   expect(progressSteps[progressStep({ ...published, unpublishedChanges: true })]).toBe("검수");
   expect(progressStep(published)).toBe(progressSteps.length);
+});
+
+it("drops the draft suffix only when showing a published manual", () => {
+  expect(shownManualTitle("정산 인수인계 매뉴얼(초안)", true)).toBe("정산 인수인계 매뉴얼");
+  expect(shownManualTitle("정산 매뉴얼 (초안) ", true)).toBe("정산 매뉴얼");
+  expect(shownManualTitle("정산 인수인계 매뉴얼(초안)", false)).toBe("정산 인수인계 매뉴얼(초안)");
+  expect(shownManualTitle("(초안) 정산", true)).toBe("(초안) 정산");
+  // 제목이 "(초안)"뿐이면 빈 제목이 되지 않게 그대로 둔다.
+  expect(shownManualTitle("(초안)", true)).toBe("(초안)");
+  expect(shownManualTitle(null, true)).toBeNull();
 });

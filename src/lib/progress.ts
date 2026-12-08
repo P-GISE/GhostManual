@@ -2,6 +2,7 @@ import { z } from "zod";
 import { transaction } from "./db.ts";
 import { AppError } from "./errors.ts";
 import { lockAccountSession } from "./session.ts";
+import { shownManualTitle, taskState } from "./task-state.ts";
 import type { SessionContext } from "./types.ts";
 
 const pageSize = 10;
@@ -92,7 +93,10 @@ export async function getProgress(
     const page = works.rows.slice(0, pageSize);
     const last = page.at(-1);
     return {
-      works: page.map(({ cursorTime: _, ...work }) => work),
+      works: page.map(({ cursorTime: _, ...work }) => ({
+        ...work,
+        manualTitle: shownManualTitle(work.manualTitle, taskState(work).published),
+      })),
       total,
       nextCursor:
         works.rows.length > pageSize && last

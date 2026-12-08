@@ -13,6 +13,7 @@ import {
   sourceSchema,
 } from "../lib/client";
 import { blockingSections, toSections } from "../lib/sections";
+import { shownManualTitle } from "../lib/task-state";
 import { FileHistory } from "./FileHistory";
 import { LoginAgain } from "./LoginAgain";
 import { ManualChat } from "./ManualChat";
@@ -33,7 +34,19 @@ export function ManualDetail({
   readonly reader?: boolean;
 }) {
   const [manual, setManual] = useState<Manual | null>(null);
-  usePageTitle((reader ? manual?.published?.content : manual?.draft)?.title);
+  // 게시본과 같은 화면에서는 제목 끝의 "(초안)"을 떼고 보여 준다.
+  const title = !manual
+    ? undefined
+    : reader
+      ? shownManualTitle(manual.published?.content.title ?? null, true)
+      : shownManualTitle(
+          manual.draft.title,
+          !!manual.published &&
+            !manual.needsReview &&
+            JSON.stringify(manual.published.content) === JSON.stringify(manual.draft),
+        );
+  usePageTitle(title);
+  const [publishedNotice, setPublishedNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState("");
@@ -69,6 +82,7 @@ export function ManualDetail({
     if (!manual) return;
     setBusy(true);
     setError("");
+    setPublishedNotice("");
     try {
       await http
         .post(`/api/manuals/${id}/publish`, {
@@ -79,7 +93,11 @@ export function ManualDetail({
           },
         })
         .json();
-      setManual(await read(`/api/manuals/${id}`, manualSchema));
+      const next = await read(`/api/manuals/${id}`, manualSchema);
+      setManual(next);
+      setPublishedNotice(
+        `버전 ${next.publishedVersion} 게시를 마쳤습니다. 아래에서 링크 공유를 켜면 후임자가 볼 수 있습니다.`,
+      );
       setConfirmed(false);
       setLimitedAcknowledged(false);
     } catch (e) {
@@ -149,7 +167,7 @@ export function ManualDetail({
       {published && (
         <article className="print-sheet">
           <p className="help">GhostManual 인수인계 매뉴얼</p>
-          <h1>{published.content.title}</h1>
+          <h1>{shownManualTitle(published.content.title, true)}</h1>
           <p className="help">
             검수 완료 · 버전 {published.version} · 게시 {kst(published.createdAt)}
           </p>
@@ -161,7 +179,7 @@ export function ManualDetail({
       )}
       <div className="print-hide">
         <span className="eyebrow">{reader ? "읽기·질문 전용" : "업무 매뉴얼"}</span>
-        <h1>{content.title}</h1>
+        <h1>{title ?? content.title}</h1>
         <div className="actions">
           <span className="badge">
             {manual.needsReview
@@ -223,6 +241,11 @@ export function ManualDetail({
                 <Link className="button secondary" href={`/manuals/${id}/edit`}>
                   초안 수정
                 </Link>
+                {publishedNotice && upToDate && (
+                  <p className="notice" role="status">
+                    {publishedNotice}
+                  </p>
+                )}
                 {!upToDate && (
                   <>
                     <label className="check">
@@ -392,7 +415,7 @@ export function ManualDetail({
         {!reader && manual.publishedVersion && (
           <ManualVersionComparison id={id} latest={manual.publishedVersion} />
         )}
-        <ManualChat manualId={id} reader={reader} title={content.title} />
+        <ManualChat manualId={id} reader={reader} title={title ?? content.title} />
       </div>
     </>
   );

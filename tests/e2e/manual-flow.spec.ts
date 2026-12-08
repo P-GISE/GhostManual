@@ -137,3 +137,47 @@ test("empty items are listed for the author and block publishing by name", async
   await page.getByLabel("미확인 항목이 남아 있음을 확인했습니다.").check();
   await expect(page.getByRole("button", { name: "검수 완료·버전 게시" })).toBeDisabled();
 });
+
+test("a published manual drops the draft suffix and says it was published", async ({ page }) => {
+  await signUpAndVerify(page);
+  await loadExample(page);
+  await page.getByRole("link", { name: "신입 구성원 업무 계정 발급" }).first().click();
+  await page.getByRole("link", { name: "초안 수정", exact: true }).click();
+  await page.getByLabel("매뉴얼 제목", { exact: true }).fill("계정 발급 인수인계 매뉴얼(초안)");
+  await page.getByRole("button", { name: "초안 저장", exact: true }).click();
+  await expect(
+    page.getByText("초안을 저장했습니다. 검수 후 게시할 수 있습니다.", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "검수 화면", exact: true }).click();
+  // 게시 전에는 "(초안)"이 그대로 보인다.
+  await expect(
+    page.getByRole("heading", { name: "계정 발급 인수인계 매뉴얼(초안)", level: 1, exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/게시를 마쳤습니다/)).toHaveCount(0);
+  await page.goto("/library");
+  await expect(
+    page.getByRole("link", { name: "계정 발급 인수인계 매뉴얼(초안)", exact: true }).first(),
+  ).toBeVisible();
+  await page.goBack();
+  await page.getByLabel("원본과 업무 내용을 확인했습니다.").check();
+  await page.getByLabel("미확인 항목이 남아 있음을 확인했습니다.").check();
+  await page.getByRole("button", { name: "검수 완료·버전 게시" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "버전 1 게시를 마쳤습니다." }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "계정 발급 인수인계 매뉴얼", level: 1, exact: true }),
+  ).toBeVisible();
+  await expect(page).toHaveTitle("계정 발급 인수인계 매뉴얼 · GhostManual");
+  await page.goto("/library");
+  await expect(
+    page.getByRole("link", { name: "계정 발급 인수인계 매뉴얼", exact: true }).first(),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "계정 발급 인수인계 매뉴얼(초안)" })).toHaveCount(0);
+  // 저장된 제목은 그대로라 수정 화면에는 남아 있다.
+  await page.getByRole("link", { name: "계정 발급 인수인계 매뉴얼", exact: true }).first().click();
+  await page.getByRole("link", { name: "초안 수정", exact: true }).click();
+  await expect(page.getByLabel("매뉴얼 제목", { exact: true })).toHaveValue(
+    "계정 발급 인수인계 매뉴얼(초안)",
+  );
+});

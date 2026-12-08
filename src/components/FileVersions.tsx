@@ -468,6 +468,7 @@ export function FileVersions({
         await http.put(followup ? `${url}/followup` : url, { json: body }).json(),
       );
       apply(updated);
+      if (followup) setFollowupNotice("");
       void refresh().catch(async (e) => setError(await message(e)));
       // 답은 이미 저장됐다. 후속 질문 판단은 따로 부르고, 실패해도 조용히 넘어간다.
       if (!followup && updated.answer !== null && !updated.followupChecked) {

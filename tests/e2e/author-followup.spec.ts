@@ -60,6 +60,10 @@ test("a thin answer gets one follow-up that can be answered or passed over", asy
   await expect(followup.getByText("재무팀장 요청이고 매월 5일에 다시 합니다.")).toBeVisible();
   await expect(followup.getByText("추가 확인(선택)")).toHaveCount(0);
   await expect(page.getByText("추가 확인(선택) 1개가 있습니다.")).toHaveCount(0);
+  // 답을 저장하면 앞서 읽어 준 "추가 질문이 생겼습니다" 안내도 지운다.
+  await expect(page.getByRole("status").filter({ hasText: "추가 질문이 생겼습니다" })).toHaveCount(
+    0,
+  );
 
   await followup.getByRole("button", { name: "추가 확인 수정" }).click();
   await followup.getByRole("button", { name: "넘어가기" }).click();
