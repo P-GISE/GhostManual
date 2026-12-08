@@ -28,6 +28,11 @@ export function taskState(work: {
   return { published, status, action, todo: !published || work.openQuestions > 0 };
 }
 
+// AI가 제목 끝에 붙인 "(초안)"은 게시된 매뉴얼을 보여 줄 때만 뗀다. 저장된 제목은 그대로다.
+export function shownManualTitle<T extends string | null>(title: T, published: boolean): T {
+  return (published && title ? title.replace(/\s*\(초안\)\s*$/, "") || title : title) as T;
+}
+
 export const progressSteps = ["원본", "질문", "초안", "검수", "게시"] as const;
 // 지금 진행 중인 단계의 번호. 게시까지 끝났으면 단계 수를 돌려준다.
 export function progressStep(work: Parameters<typeof taskState>[0]): number {

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { transaction } from "./db.ts";
 import { AppError } from "./errors.ts";
 import { lockAccountSession } from "./session.ts";
+import { shownManualTitle, taskState } from "./task-state.ts";
 import { teamLeadEnforced } from "./team-lead.ts";
 import type { SessionContext } from "./types.ts";
 
@@ -187,11 +188,11 @@ export async function getOverview(ctx: SessionContext, params = new URLSearchPar
           rows.length > WORK_PAGE && last
             ? Buffer.from(JSON.stringify([last.cursorTime, last.id])).toString("base64url")
             : null,
-        works: rows
-          .slice(0, WORK_PAGE)
-          .map(({ workspaceId: _, cursorTime: __, ...work }) =>
-            space.name === null ? { ...work, createdByName: null } : work,
-          ),
+        works: rows.slice(0, WORK_PAGE).map(({ workspaceId: _, cursorTime: __, ...work }) => ({
+          ...work,
+          manualTitle: shownManualTitle(work.manualTitle, taskState(work).published),
+          ...(space.name === null && { createdByName: null }),
+        })),
       };
     };
     const personal = selected.find((space) => space.name === null);
