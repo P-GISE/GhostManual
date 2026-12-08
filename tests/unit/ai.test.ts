@@ -266,3 +266,132 @@ it("appends billed token counts per call to AI_USAGE_LOG, never the content", as
   expect(lines[1]).toMatchObject({ kind: "manual_draft", stopReason: "refusal" });
   expect(readFileSync(log, "utf8")).not.toContain(source.title);
 });
+
+const markdownParagraphs = [
+  "# 합성 행사 정산 업무",
+  "이 자료는 합성 예제입니다. 실제 개인정보와 회사 자료는 포함하지 않습니다.",
+  "## 업무 목적\n행사 물품의 구매 내역과 영수증을 확인합니다.",
+  "## 업무 순서\n1. **승인** 후 정산표를 엽니다.\n2. 영수증과 합계를 대조합니다.",
+  "## 예외 처리\n영수증이 없으면 해당 항목을 보류합니다.",
+  "## 주의 사항\n확인하지 않은 금액을 임의로 수정하지 않습니다.",
+  "## 완료 기준\n모든 항목의 증빙과 합계가 일치하면 완료합니다.",
+];
+const markdownSource = {
+  ...source,
+  title: "합성 행사 정산",
+  text: markdownParagraphs.join("\n\n"),
+};
+const markdownDraft = {
+  ...draft,
+  title: markdownSource.title,
+  steps: ["승인 후 정산표를 열고 영수증과 합계를 대조합니다."],
+  references: [
+    {
+      paragraphId: "p4",
+      quote: "**승인** 후 정산표를 엽니다.\n2. 영수증과 합계를 대조합니다.",
+      field: "steps.0",
+    },
+  ],
+};
+it("preserves Markdown paragraphs and accepts exact multiline evidence through the SDK", async () => {
+  payload = response(markdownDraft);
+  expect(await generateManual(markdownSource)).toEqual(markdownDraft);
+  const sent = z.object({ messages: z.array(z.object({ content: z.string() })) }).parse(request);
+  expect(JSON.parse(sent.messages[0]?.content ?? "null")).toEqual({
+    title: markdownSource.title,
+    paragraphs: markdownParagraphs.map((text, index) => ({ id: `p${index + 1}`, text })),
+  });
+  expect(calls).toBe(1);
+});
+it.each([
+  {
+    fault: "removed Markdown emphasis",
+    paragraphId: "p4",
+    quote: "승인 후 정산표를 엽니다.",
+    field: "steps.0",
+  },
+  {
+    fault: "flattened an internal line break",
+    paragraphId: "p4",
+    quote: "정산표를 엽니다. 2. 영수증과 합계를 대조합니다.",
+    field: "steps.0",
+  },
+  {
+    fault: "joined evidence across paragraphs",
+    paragraphId: "p4",
+    quote: "영수증과 합계를 대조합니다.\n영수증이 없으면 해당 항목을 보류합니다.",
+    field: "steps.0",
+  },
+  {
+    fault: "attributed a quote to the wrong paragraph",
+    paragraphId: "p5",
+    quote: "**승인** 후 정산표를 엽니다.",
+    field: "steps.0",
+  },
+  {
+    fault: "used bracket field notation",
+    paragraphId: "p4",
+    quote: "**승인** 후 정산표를 엽니다.",
+    field: "steps[0]",
+  },
+  {
+    fault: "used an out-of-range one-based field",
+    paragraphId: "p4",
+    quote: "**승인** 후 정산표를 엽니다.",
+    field: "steps.1",
+  },
+])(
+  "rejects Markdown evidence that $fault without retrying",
+  async ({ paragraphId, quote, field }) => {
+    payload = response({ ...markdownDraft, references: [{ paragraphId, quote, field }] });
+    await expect(generateManual(markdownSource)).rejects.toMatchObject({
+      code: "ai_invalid_evidence",
+    });
+    expect(calls).toBe(1);
+  },
+);
+const evidenceTemplate = {
+  id: randomUUID(),
+  name: "합성 인수인계 양식",
+  items: [
+    { id: "goal", name: "업무 목적", guide: "목적을 적습니다.", kind: "text" as const },
+    { id: "procedure", name: "업무 순서", guide: "한 단계씩 적습니다.", kind: "list" as const },
+  ],
+};
+const templateEvidenceOutput = {
+  title: markdownSource.title,
+  sections: [
+    { id: "goal", text: "구매 내역과 영수증을 확인합니다.", items: [] },
+    { id: "procedure", text: null, items: ["승인 후 정산표를 엽니다."] },
+  ],
+  unknowns: [],
+  references: [
+    { paragraphId: "p3", quote: "구매 내역과 영수증을 확인합니다.", field: "goal" },
+    { paragraphId: "p4", quote: "**승인** 후 정산표를 엽니다.", field: "procedure.0" },
+  ],
+};
+it("accepts template evidence for actual text and zero-based list fields", async () => {
+  payload = response(templateEvidenceOutput);
+  expect(await generateManual(markdownSource, evidenceTemplate)).toMatchObject({
+    template: { id: evidenceTemplate.id, name: evidenceTemplate.name },
+    sections: [
+      { id: "goal", text: "구매 내역과 영수증을 확인합니다.", items: [], state: "filled" },
+      { id: "procedure", text: null, items: ["승인 후 정산표를 엽니다."], state: "filled" },
+    ],
+    references: templateEvidenceOutput.references,
+  });
+  expect(calls).toBe(1);
+});
+it.each(["procedure[0]", "procedure.1", "steps.0"])(
+  "rejects template evidence pointing to a nonexistent field %s",
+  async (field) => {
+    payload = response({
+      ...templateEvidenceOutput,
+      references: [{ paragraphId: "p4", quote: "**승인** 후 정산표를 엽니다.", field }],
+    });
+    await expect(generateManual(markdownSource, evidenceTemplate)).rejects.toMatchObject({
+      code: "ai_invalid_evidence",
+    });
+    expect(calls).toBe(1);
+  },
+);
