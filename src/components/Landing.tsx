@@ -118,7 +118,7 @@ export function Landing() {
 
       <section aria-labelledby="lp-features">
         <span className="eyebrow">핵심 기능</span>
-        <h2 id="lp-features">파일만 올리면 매뉴얼이 됩니다.</h2>
+        <h2 id="lp-features">업무 파일을 올리고 답변하면 매뉴얼이 완성됩니다.</h2>
         <ul className="lp-features" aria-label="핵심 기능">
           <li>
             <h3>업무 자료 등록</h3>
@@ -141,7 +141,7 @@ export function Landing() {
 
       <section aria-labelledby="lp-flow">
         <span className="eyebrow">이용 흐름</span>
-        <h2 id="lp-flow">네 단계면 끝납니다.</h2>
+        <h2 id="lp-flow">네 단계로 만드는 업무 매뉴얼</h2>
         <ol className="lp-steps" aria-label="GhostManual을 쓰는 순서">
           {["파일 올리기", "질문에 답하기", "초안 검수·게시", "링크로 공유"].map((step, i) => (
             <li key={step}>
