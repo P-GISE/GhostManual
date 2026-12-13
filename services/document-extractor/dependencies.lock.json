@@ -583,7 +583,7 @@
   },
   {
     "file": "tika.zip",
-    "url": "https://downloads.apache.org/tika/4.2.0/tika-app-4.2.0.zip",
+    "url": "https://archive.apache.org/dist/tika/4.2.0/tika-app-4.2.0.zip",
     "sha256": "c610c35c3ec09855be28fa27c64f0488864da6f2006c054aad59eb6ded010ccf",
     "bytes": 56034717
   }
