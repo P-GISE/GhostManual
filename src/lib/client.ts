@@ -115,10 +115,14 @@ export type FileRevision = z.infer<typeof fileRevisionSchema>;
 export const questionResultSchema = questionSchema;
 export const kst = (iso: string) =>
   new Date(iso).toLocaleString("sv-SE", { timeZone: "Asia/Seoul" }).slice(0, 16);
-export const fileSize = (bytes: number) =>
-  bytes < 1048576
+export const storagePercent = (bytes: number, limitBytes: number) =>
+  limitBytes > 0 ? Math.min(100, Math.max(0, Math.round((bytes / limitBytes) * 100))) : 0;
+export const fileSize = (bytes: number) => {
+  if (bytes === 0) return "0 KB";
+  return bytes < 1048576
     ? `${Math.max(1, Math.round(bytes / 1024))} KB`
     : `${(bytes / 1048576).toFixed(1)} MB`;
+};
 export const publishedSchema = z.object({
   id: z.uuid(),
   manualId: z.uuid(),
