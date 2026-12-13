@@ -142,6 +142,9 @@ jobs:
               assert receipt['artifact_digest']==os.environ['EXPECTED_ARTIFACT_DIGEST']
               assert re.fullmatch('sha256:[0-9a-f]{64}',receipt['image'])
               assert receipt['source']=='canonical_ci_artifact'
-              print(json.dumps({'status':'verified','sha':sha,'run_id':run_id,'image':receipt['image']}))
+              assert receipt['worker_image']==receipt['image']
+              assert re.fullmatch('[0-9a-f]{64}',receipt['worker_id'])
+              assert re.fullmatch('[0-9a-f]{32}',receipt['backup_invocation'])
+              print(json.dumps({'status':'verified','sha':sha,'run_id':run_id,'image':receipt['image'],'worker_verified':True,'backup_verified':True}))
               break
           PY
