@@ -274,11 +274,11 @@ def image_info(source, sha):
     return desc['digest']
 
 
-def normalized_others(legacy):
+def normalized_others(legacy, *, exclude_worker=False):
     names = legacy.command(['docker', 'ps', '-a', '--format', '{{.Names}}']).splitlines()
     others = {}
     for name in names:
-        if name == legacy.APP:
+        if name == legacy.APP or (exclude_worker and name == 'ghostmanual-document-worker'):
             continue
         row = legacy.inspect(name)
         row.pop('ExecIDs', None)
@@ -324,8 +324,8 @@ def config_matches(legacy, row, cfg, root=None):
     return fingerprint(injected)
 
 
-def load_image(legacy, sha, artifact, recheck):
-    check(shutil.disk_usage(EVENT).free >= 2 * 1024**3, 'insufficient_disk')
+def load_image(legacy, sha, artifact, recheck, pair=None):
+    check(shutil.disk_usage(EVENT).free >= 2 * 1024**3 + artifact['size_in_bytes'], 'insufficient_disk')
     with tempfile.TemporaryDirectory(dir=EVENT) as folder:
         archive = Path(folder) / 'artifact.zip'
         with archive.open('xb') as stream:
@@ -339,9 +339,12 @@ def load_image(legacy, sha, artifact, recheck):
             entries = package.infolist()
             check(len(entries) == 1 and entries[0].filename == 'ghostmanual-image.tar.gz'
                   and 0 < entries[0].file_size <= 1536 * 1024**2, 'artifact_contents')
+            check(shutil.disk_usage(EVENT).free >= 2 * 1024**3 + entries[0].file_size, 'insufficient_disk')
             with package.open(entries[0]) as source, path.open('xb') as target:
                 shutil.copyfileobj(source, target)
         image = image_info(path, sha)
+        if pair:
+            pair.check_archive(path)
         recheck()
         backend = json.loads(legacy.command(['docker', 'info', '--format', '{{json .DriverStatus}}']))
         check(['driver-type', 'io.containerd.snapshotter.v1'] in backend, 'unsupported_docker_backend')
@@ -371,8 +374,9 @@ def app_boundary(row):
     return fingerprint([row['HostConfig'], row['Mounts'], networks])
 
 
-def perform(legacy, cfg, sha, run_id):
-    check(not any(os.path.lexists(EVENT / n) for n in ('in-progress', 'import-in-progress')), 'reconcile_fence')
+def perform(legacy, cfg, sha, run_id, pair=None):
+    check(not any(os.path.lexists(EVENT / n) for n in ('in-progress', 'import-in-progress', 'recovery-required',
+                                                        '015-cutover-in-progress')), 'reconcile_fence')
     config_guard(cfg)
     legacy_guard(legacy)
     receipt = EVENT / 'deployed.json'
@@ -380,14 +384,20 @@ def perform(legacy, cfg, sha, run_id):
     row = runtime(legacy, previous)
     boundary = app_boundary(row)
     injected = config_matches(legacy, row, cfg)
-    baseline = normalized_others(legacy)
+    if pair:
+        pair.preflight(previous, row)
+
+    def others():
+        return normalized_others(legacy, exclude_worker=True) if pair else normalized_others(legacy)
+
+    baseline = others()
     artifact = canonical(legacy.api, sha, run_id, cfg['protected_tree'])
 
     def check_again():
         check(canonical(legacy.api, sha, run_id, cfg['protected_tree']) == artifact, 'artifact_changed')
         config_guard(cfg)
         runtime(legacy, previous)
-        check(normalized_others(legacy) == baseline, 'unrelated_service_changed')
+        check(others() == baseline, 'unrelated_service_changed')
 
     def healthy(image):
         with open(os.devnull, 'w') as quiet, contextlib.redirect_stdout(quiet):
@@ -399,7 +409,11 @@ def perform(legacy, cfg, sha, run_id):
         return previous | {'status': 'already_deployed'}
     forward_only(legacy.api, previous['sha'], sha)
     healthy(previous['image'])
-    image = load_image(legacy, sha, artifact, check_again)
+    image = load_image(legacy, sha, artifact, check_again, pair)
+    if pair:
+        backup_id = pair.backup()
+        pair.recheck(previous)
+
     check_again()
     fence(EVENT / 'in-progress', {'previous': previous, 'sha': sha, 'run_id': run_id})
 
@@ -411,22 +425,35 @@ def perform(legacy, cfg, sha, run_id):
         current = legacy.inspect(legacy.APP)
         check(current['Image'] == image_id and app_boundary(current) == boundary
               and config_matches(legacy, current, cfg) == injected
-              and normalized_others(legacy) == baseline, 'post_switch_boundary')
+              and others() == baseline, 'post_switch_boundary')
         return current
 
     result = dict(status='verified', source='canonical_ci_artifact', sha=sha, image=image,
                   previous_sha=previous['sha'], previous_image=previous['image'], requested_run_id=run_id,
                   deployed_run_id=run_id, artifact_run_id=run_id, artifact_id=artifact['id'],
                   artifact_digest=artifact['digest'])
+    worker_started = False
     try:
         switch(image)
         healthy(image)
         result['app_id'] = preserved(image)['Id']
+        if pair:
+            pair.recheck(previous)
+            worker_started = True
+            result['worker_id'] = pair.promote(image, sha)
+            result.update(worker_image=image, backup_invocation=backup_id)
+            preserved(image)
+            healthy(image)
+            check(pair.verify(image, sha) == result['worker_id'], 'worker_restarted')
     except BaseException:
-        signal.alarm(240)
-        switch(previous['image'])
-        healthy(previous['image'])
-        preserved(previous['image'])
+        signal.alarm(360)
+        try:
+            if worker_started:
+                pair.restore(previous['image'])
+        finally:
+            switch(previous['image'])
+            healthy(previous['image'])
+            preserved(previous['image'])
         raise
     # A commit failure leaves the reconciliation fence and the exact previous receipt intact or visible.
     legacy.atomic_write(receipt, json.dumps(result) + '\n')
@@ -445,17 +472,26 @@ def main(args):
     for sig in (signal.SIGALRM, signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, legacy.interrupted)
     signal.alarm(1400)
+    release_file = LIB / 'worker_release.py'
+    check(digest(trusted_file(release_file)) == cfg['module_hashes']['worker_release.py'], 'worker_source_changed')
+    spec = importlib.util.spec_from_file_location('worker_release', release_file)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    pair = module.WorkerRelease(sys.modules[__name__], legacy, cfg)
     trusted_file(STATE / 'deploy.lock')
     fd = os.open(STATE / 'deploy.lock', os.O_RDONLY | os.O_NOFOLLOW)
-    with os.fdopen(fd, 'rb') as lock:
+    shared = Path('/var/lib/p-gise-deploy/s1.lock')
+    trusted_file(shared)
+    with os.fdopen(fd, 'rb') as lock, shared.open('rb') as host:
         info = os.fstat(lock.fileno())
         check([info.st_dev, info.st_ino] == cfg['lock_identity'], 'lock_identity')
         try:
+            fcntl.flock(host, fcntl.LOCK_EX | fcntl.LOCK_NB)
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             print(json.dumps({'reason': 'lock_timeout'}))
             return 75
-        print(json.dumps(perform(legacy, cfg, args[0], int(args[1]))))
+        print(json.dumps(perform(legacy, cfg, args[0], int(args[1]), pair)))
     return 0
 
 

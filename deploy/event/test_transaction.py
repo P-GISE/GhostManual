@@ -111,7 +111,7 @@ class TransactionTests(unittest.TestCase):
         use('sync')
         use('canonical', return_value=self.artifact)
         use('trusted_file', side_effect=lambda path: path.read_bytes())
-        use('normalized_others', side_effect=lambda legacy: self.services)
+        use('normalized_others', side_effect=lambda legacy, **kwargs: self.services)
         use('config_matches', return_value='injected-config')
         use('load_image', return_value=NEW)
         use('compose', side_effect=self.compose)
@@ -147,6 +147,37 @@ class TransactionTests(unittest.TestCase):
         with self.assertRaisesRegex(entry.Refusal, 'reconcile_fence'):
             entry.perform(self.legacy, self.cfg, SHA, 17)
         self.assertEqual(self.switches, [NEW, OLD])
+
+    def test_worker_failure_restores_both_and_keeps_reconciliation_fence(self):
+        pair = Mock()
+        pair.promote.side_effect = RuntimeError('worker_failed')
+        with self.assertRaisesRegex(RuntimeError, 'worker_failed'):
+            entry.perform(self.legacy, self.cfg, SHA, 17, pair)
+        self.assertEqual(self.switches, [NEW, OLD])
+        pair.restore.assert_called_once_with(OLD)
+        self.assertFalse((self.folder / 'deployed.json').exists())
+        self.assertTrue((self.folder / 'in-progress').exists())
+
+    def test_backup_failure_stops_before_switch(self):
+        pair = Mock()
+        pair.backup.side_effect = RuntimeError('backup_failed')
+        with self.assertRaisesRegex(RuntimeError, 'backup_failed'):
+            entry.perform(self.legacy, self.cfg, SHA, 17, pair)
+        self.assertFalse(self.switches)
+        pair.promote.assert_not_called()
+
+    def test_receipt_confirms_worker_and_backup_after_both_are_verified(self):
+        pair = Mock()
+        pair.backup.return_value = '1' * 32
+        pair.promote.return_value = pair.verify.return_value = '2' * 64
+        receipt = entry.perform(self.legacy, self.cfg, SHA, 17, pair)
+        self.assertEqual(receipt['worker_id'], '2' * 64)
+        self.assertEqual(receipt['worker_image'], NEW)
+        self.assertEqual(receipt['backup_invocation'], '1' * 32)
+        pair.restore.assert_not_called()
+        self.assertEqual(entry.perform(self.legacy, self.cfg, SHA, 17, pair)['status'], 'already_deployed')
+        pair.backup.assert_called_once()
+        pair.promote.assert_called_once_with(NEW, SHA)
 
     def fail_new(self, image):
         if image == NEW:
