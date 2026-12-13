@@ -3,7 +3,7 @@ import { HTTPError } from "ky";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import { fileSize, http, message } from "../lib/client";
+import { fileSize, http, message, storagePercent } from "../lib/client";
 import { workspacesSchema } from "./Teams";
 
 const profileSchema = z.object({
@@ -158,7 +158,7 @@ export function AccountPage() {
     choose(next.id);
     document.getElementById(`tab-${next.id}`)?.focus();
   }
-  const percent = profile ? Math.round((profile.usage.bytes / profile.usage.limitBytes) * 100) : 0;
+  const percent = profile ? storagePercent(profile.usage.bytes, profile.usage.limitBytes) : 0;
   return (
     <section className="prose">
       <h1>계정</h1>
