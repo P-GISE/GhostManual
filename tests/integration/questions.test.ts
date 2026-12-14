@@ -154,7 +154,11 @@ it("stores provider-validated evidence snapshots and rejects a version changed d
     const evidence = answer.evidence[0];
     if (!evidence) throw new Error("expected persisted evidence");
     const saved = await getEvidence(owner, evidence.id);
-    expect(saved).toMatchObject({ quote: evidence.quote, questionId: answer.id, isOutdated: false });
+    expect(saved).toMatchObject({
+      quote: evidence.quote,
+      questionId: answer.id,
+      isOutdated: false,
+    });
     const upper = evidence.id.toUpperCase();
     expect(await getEvidence(owner, upper)).toEqual(saved);
     const { shareWithNewReader } = await import("./mail-helper.ts");
