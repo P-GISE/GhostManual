@@ -96,13 +96,17 @@ for (const action of ["page", "switch"] as const) {
     await expect(item).toBeVisible();
     if (action === "page") {
       await page.getByRole("button", { name: "다음 업무", exact: true }).click();
-      await expect(page.getByRole("alert")).toContainText("문서함 목록 조회 실패");
+      await expect(page.getByRole("main").getByRole("alert")).toContainText(
+        "문서함 목록 조회 실패",
+      );
       await expect(item).toHaveCount(0);
       expect(refreshes).toBe(1);
       await page.getByRole("button", { name: "다시 불러오기", exact: true }).click();
     } else {
       await item.click();
-      await expect(page.getByRole("alert")).toContainText("팀 문서함을 열 수 없습니다");
+      await expect(page.getByRole("main").getByRole("alert")).toContainText(
+        "팀 문서함을 열 수 없습니다",
+      );
     }
     await expect(page.getByRole("region", { name: "남은 팀", exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "합성 업무 팀", exact: true })).toHaveCount(0);
@@ -228,7 +232,7 @@ test("work history is independent per group, survives a failed back request and 
   await expect(group.getByText("가팀 업무 3", { exact: true })).toBeVisible();
   failBack = true;
   await previous.click();
-  await expect(page.getByRole("alert")).toContainText("이전 업무 조회 실패");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("이전 업무 조회 실패");
   await expect(group.getByText("가팀 업무 3", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "다시 불러오기", exact: true }).click();
   await expect(group.getByText("가팀 업무 2", { exact: true })).toBeVisible();

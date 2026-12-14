@@ -77,7 +77,20 @@ export function SourceDetail({
   useEffect(() => {
     if (!sourceReady) return;
     const hash = paragraphHash();
-    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+    if (!hash) return;
+    // 같은 주소로 팀을 전환하면 새로고침이 끝날 때 브라우저가 이전 스크롤 위치를 복원한다.
+    let frame: number | undefined;
+    const revealParagraph = () => {
+      frame = requestAnimationFrame(() => {
+        if (window.location.hash === hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+      });
+    };
+    if (document.readyState === "complete") revealParagraph();
+    else window.addEventListener("load", revealParagraph, { once: true });
+    return () => {
+      window.removeEventListener("load", revealParagraph);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
   }, [sourceReady]);
   useEffect(() => {
     if (id !== source?.id) setMovedTarget("");
