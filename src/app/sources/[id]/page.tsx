@@ -10,5 +10,5 @@ export default async function Page({
 }) {
   const { id } = await params;
   // The library card's "새 버전 올리기" opens the upload form directly.
-  return <SourceDetail id={id} upload={(await searchParams).upload === "1"} />;
+  return <SourceDetail key={id} id={id} upload={(await searchParams).upload === "1"} />;
 }

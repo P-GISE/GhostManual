@@ -111,6 +111,8 @@ for (const personal of [false, true]) {
     await expect(preview.getByRole("heading", { name: "원본 · 버전 1" })).toBeVisible();
 
     const next = group.getByRole("button", { name: "다음 업무", exact: true });
+    const previous = group.getByRole("button", { name: "이전 업무", exact: true });
+    await expect(previous).toBeDisabled();
     await next.focus();
     await next.press("Enter");
     await expect(group.getByText("페이지 업무 11", { exact: true })).toBeVisible();
@@ -126,6 +128,12 @@ for (const personal of [false, true]) {
     await soft(summary).toBeFocused();
     await soft(preview.getByRole("heading", { name: groupName, exact: true })).toBeVisible();
     await expect(group.getByRole("button", { name: "처음 업무", exact: true })).toBeDisabled();
+    await next.press("Enter");
+    await expect(previous).toBeEnabled();
+    await previous.press("Enter");
+    await expect(group.getByText("페이지 업무 1", { exact: true })).toBeVisible();
+    await expect(previous).toBeDisabled();
+    await expect(summary).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );

@@ -11,7 +11,32 @@ import { assertNotTeamLead } from "./team-lead.ts";
 import { newId, type SessionContext } from "./types.ts";
 
 export const EmailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
-export const PasswordSchema = z.string().min(8).max(128);
+const commonPasswords = new Set([
+  "12345678",
+  "123456789",
+  "1234567890",
+  "87654321",
+  "password",
+  "password1",
+  "password123",
+  "qwertyuiop",
+  "qwerty123",
+]);
+export const PasswordSchema = z
+  .string()
+  .min(8)
+  .max(128)
+  .refine((password) => {
+    // Compare normalized text only. Hash the original value exactly as entered.
+    const candidate = password.normalize("NFKC").trim().toLowerCase();
+    return candidate !== "" && !/^(\d)\1+$/u.test(candidate) && !commonPasswords.has(candidate);
+  });
+const invalidNewPassword = () =>
+  new AppError(
+    "invalid_input",
+    422,
+    "8~128자로 입력하고 흔한 비밀번호나 같은 숫자의 반복은 피하세요.",
+  );
 export const SignupSchema = z.strictObject({
   email: EmailSchema,
   name: z.string().trim().min(1).max(40),
@@ -65,8 +90,17 @@ async function mailVerification(email: string, token: string, next: string | und
     `GhostManual 가입을 완료하려면 24시간 안에 아래 링크를 여세요.\n\n${link}\n\n가입하지 않았다면 이 메일을 무시하세요.`,
   );
 }
-export async function signup(input: z.input<typeof SignupSchema>): Promise<void> {
-  const { email, name, password, next } = SignupSchema.parse(input);
+export function signup(input: z.input<typeof SignupSchema>): Promise<void> {
+  return signupFromJson(input);
+}
+export async function signupFromJson(input: unknown): Promise<void> {
+  const parsed = SignupSchema.safeParse(input);
+  if (!parsed.success) {
+    if (parsed.error.issues.some((issue) => issue.path[0] === "password"))
+      throw invalidNewPassword();
+    throw parsed.error;
+  }
+  const { email, name, password, next } = parsed.data;
   const passwordHash = await hashPassword(password);
   const token = await transaction(async (db) => {
     const result = await db.query<{ id: string }>(
@@ -288,8 +322,7 @@ export async function requestPasswordReset(input: string): Promise<void> {
     );
 }
 export async function confirmPasswordReset(token: string, password: string): Promise<void> {
-  if (!PasswordSchema.safeParse(password).success)
-    throw new AppError("invalid_input", 422, "비밀번호는 8자 이상 128자 이하로 입력하세요.");
+  if (!PasswordSchema.safeParse(password).success) throw invalidNewPassword();
   if (!tokenPattern.test(token)) throw invalidReset();
   const passwordHash = await hashPassword(password);
   await transaction(async (db) => {

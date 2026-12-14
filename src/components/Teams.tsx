@@ -14,6 +14,12 @@ export const roleText = { admin: "팀 관리자", member: "팀원" } as const;
 // 전환은 로그인 쿠키를 대상 문서함의 세션으로 바꾼다. 화면이 들고 있던 자료는 이전 문서함 것이므로 새로 연다.
 export async function switchWorkspace(workspaceId: string | null, to = "/library") {
   await http.post("/api/session/workspace", { json: { workspaceId } });
+  // 같은 문단 링크로 이동하면 브라우저가 새 세션으로 문서를 다시 읽지 않는다.
+  const { pathname, search, hash } = window.location;
+  if (hash && to === pathname + search + hash) {
+    window.location.reload();
+    return;
+  }
   window.location.assign(to);
 }
 

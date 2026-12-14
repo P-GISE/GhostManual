@@ -23,6 +23,16 @@ import { switchWorkspace } from "./Teams";
 import { usePageTitle } from "./usePageTitle";
 import { useUnsavedChanges } from "./useUnsavedChanges";
 
+const teamHintSchema = z.object({
+  error: z.object({
+    code: z.literal("source_in_team"),
+    team: z.object({ id: z.uuid(), name: z.string() }),
+  }),
+});
+function paragraphHash() {
+  const { hash } = window.location;
+  return /^#p[1-9]\d*$/.test(hash) ? hash : "";
+}
 const readyTemplatesSchema = z.array(
   z.object({
     id: z.uuid(),
@@ -55,6 +65,7 @@ export function SourceDetail({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [movedTarget, setMovedTarget] = useState("");
+  const [teamHint, setTeamHint] = useState<{ id: string; name: string } | null>(null);
   const [deleteConfirmed, setDeleteConfirmed] = useState(false);
   // 확정된 양식이 있으면 "매뉴얼 만들기"에서 고른다. 기본 양식이 먼저 선택돼 있다.
   const [templates, setTemplates] = useState<z.infer<typeof readyTemplatesSchema>>([]);
@@ -63,6 +74,24 @@ export function SourceDetail({
   const [templatesError, setTemplatesError] = useState("");
   const [templateAttempt, setTemplateAttempt] = useState(0);
   const sourceReady = source?.id === id;
+  useEffect(() => {
+    if (!sourceReady) return;
+    const hash = paragraphHash();
+    if (!hash) return;
+    // 같은 주소로 팀을 전환하면 새로고침이 끝날 때 브라우저가 이전 스크롤 위치를 복원한다.
+    let frame: number | undefined;
+    const revealParagraph = () => {
+      frame = requestAnimationFrame(() => {
+        if (window.location.hash === hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+      });
+    };
+    if (document.readyState === "complete") revealParagraph();
+    else window.addEventListener("load", revealParagraph, { once: true });
+    return () => {
+      window.removeEventListener("load", revealParagraph);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
+  }, [sourceReady]);
   useEffect(() => {
     if (id !== source?.id) setMovedTarget("");
   }, [id, source?.id]);
@@ -118,14 +147,43 @@ export function SourceDetail({
           await read("/api/session", sessionSchema, true);
           readOnly = true;
         }
-      const current = await read(`/api/sources/${id}`, sourceSchema, readOnly);
+      const path = `/api/sources/${id}`;
+      const current = readOnly
+        ? await read(path, sourceSchema, true)
+        : sourceSchema.parse(
+            await http.get(path, { headers: { "x-ghost-team-hint": "1" } }).json(),
+          );
       setReader(readOnly);
       setSource(current);
       setTitle(current.title);
       setText(current.text);
     }
-    void load().catch(async (error) => setError(await message(error)));
+    void load().catch(async (error) => {
+      if (error instanceof HTTPError && error.response.status === 409) {
+        const hint = teamHintSchema.safeParse(error.data);
+        if (hint.success) {
+          setTeamHint(hint.data.error.team);
+          return;
+        }
+      }
+      setError(await message(error));
+    });
   }, [id]);
+  async function openTeam(workspaceId: string) {
+    setBusy(true);
+    setError("");
+    try {
+      const uploadQuery = teamHint && upload ? "?upload=1" : "";
+      const hash = teamHint ? paragraphHash() : "";
+      await switchWorkspace(workspaceId, `/sources/${id}${uploadQuery}${hash}`);
+    } catch (error) {
+      if (teamHint && error instanceof HTTPError && [401, 404].includes(error.response.status)) {
+        setTeamHint(null);
+      }
+      setError(await message(error));
+      setBusy(false);
+    }
+  }
   async function save() {
     if (!source) return;
     const input = SourceInputSchema.safeParse({ title, text });
@@ -247,20 +305,7 @@ export function SourceDetail({
       <section aria-label="업무 이동 완료">
         <h1>팀 문서함으로 옮겼습니다</h1>
         <p>관련 AI 질문 기록은 삭제됐습니다. 공유 링크는 계속 사용할 수 있습니다.</p>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            setError("");
-            try {
-              await switchWorkspace(movedTarget, `/sources/${id}`);
-            } catch (error) {
-              setError(await message(error));
-              setBusy(false);
-            }
-          }}
-        >
+        <button type="button" disabled={busy} onClick={() => void openTeam(movedTarget)}>
           팀 문서함에서 열기
         </button>
         {error && (
@@ -268,6 +313,22 @@ export function SourceDetail({
             {error}
           </p>
         )}
+      </section>
+    );
+  if (!source && teamHint)
+    return (
+      <section className="panel stack">
+        <h1>다른 팀 문서함에 있는 업무입니다</h1>
+        <p>이 업무를 열려면 현재 문서함을 {teamHint.name} 문서함으로 전환해 주세요.</p>
+        <button type="button" disabled={busy} onClick={() => void openTeam(teamHint.id)}>
+          {teamHint.name} 문서함으로 전환해서 열기
+        </button>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <Link href="/library">내 문서함으로</Link>
       </section>
     );
   if (!source)

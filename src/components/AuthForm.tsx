@@ -8,6 +8,8 @@ import { http, message } from "../lib/client";
 import { requestDiagnostic } from "../lib/request-diagnostic";
 import { RequestDiagnostics, useRequestDiagnostics } from "./RequestDiagnostics";
 
+const newPasswordHelp = "8~128자로 입력하고 흔한 비밀번호나 같은 숫자의 반복은 피하세요.";
+
 // Submit stays disabled until hydration so an early click is never lost or sent natively.
 function useReady() {
   const mounted = useRef(false);
@@ -382,7 +384,7 @@ export function SignupForm({ google, next }: { readonly google: boolean; readonl
           onChange={setPassword}
         />
         <p id="signup-password-help" className="help">
-          8자 이상으로 입력하세요.
+          {newPasswordHelp}
         </p>
         <PasswordField
           id="signup-password-confirm"
@@ -514,9 +516,13 @@ export function ResetPasswordForm() {
           label="새 비밀번호"
           autoComplete="new-password"
           minLength={8}
+          describedBy="reset-password-help"
           value={password}
           onChange={setPassword}
         />
+        <p id="reset-password-help" className="help">
+          {newPasswordHelp}
+        </p>
         <PasswordField
           id="reset-password-confirm"
           label="새 비밀번호 확인"

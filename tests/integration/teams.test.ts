@@ -8,7 +8,7 @@ import { createFileSource } from "../../src/lib/file-sources.ts";
 import { publishManual, saveDraft } from "../../src/lib/manuals.ts";
 import { deleteSource, deleteWorkspace } from "../../src/lib/retention.ts";
 import { requireSession } from "../../src/lib/session.ts";
-import { createSource, getSource } from "../../src/lib/sources.ts";
+import { createSource, findSourceTeam, getSource } from "../../src/lib/sources.ts";
 import {
   acceptInvite,
   cancelInvite,
@@ -198,6 +198,11 @@ it("keeps one admin, ends the session of a removed member and deletes a team by 
   await acceptInvite(member.ctx, inviteToken(member.email));
   const adminInTeam = await inTeam(admin.token, team.id);
   const kept = await createSource(adminInTeam, exampleSource);
+  const outsider = await person();
+  expect(await findSourceTeam(outsider.ctx, kept.id)).toBeNull();
+  expect(await findSourceTeam(adminInTeam, kept.id)).toBeNull();
+  expect(await findSourceTeam(member.ctx, kept.id)).toEqual({ id: team.id, name: "총무팀" });
+  await expect(getSource(member.ctx, kept.id)).rejects.toMatchObject({ httpStatus: 404 });
 
   // 강제 단계에서는 대표 이양 전 나가기와 강등을 막는다.013 마지막 admin 검사는 호환 프로젝트에서 유지한다.
   await expect(removeMember(admin.ctx, team.id, admin.userId)).rejects.toMatchObject({
@@ -210,6 +215,9 @@ it("keeps one admin, ends the session of a removed member and deletes a team by 
   const memberSession = await switchWorkspace(member.token, team.id);
   await removeMember(admin.ctx, team.id, member.userId);
   await expect(requireSession(memberSession.token)).rejects.toMatchObject({ httpStatus: 401 });
+  const removed = await login(member.email, "correct horse 9");
+  expect(await findSourceTeam(await requireSession(removed.token), kept.id)).toBeNull();
+  await expect(switchWorkspace(removed.token, team.id)).rejects.toMatchObject({ httpStatus: 404 });
   await expect(switchWorkspace(member.token, team.id)).rejects.toMatchObject({ httpStatus: 401 });
   expect((await getSource(adminInTeam, kept.id)).id).toBe(kept.id);
 

@@ -9,6 +9,113 @@ import {
 
 const otherId = "30000000-0000-4000-8000-000000000005";
 
+for (const action of ["page", "switch"] as const) {
+  test(`session loss while attempting to ${action} hides old work and offers login`, async ({
+    page,
+  }) => {
+    await page.route("**/api/**", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/api/me")
+        return route.fulfill({ json: { name: "합성 담당자", admin: false } });
+      if (url.pathname === "/api/workspaces") return route.fulfill({ json: [] });
+      if (url.pathname === "/api/session/workspace" || url.searchParams.has("workspaceId"))
+        return route.fulfill({
+          status: 401,
+          json: { error: { code: "unauthorized", message: "로그인이 필요합니다." } },
+        });
+      const view = hubOverview();
+      return route.fulfill({
+        json: {
+          ...view,
+          teams: [
+            { ...view.teams[0], workCount: 11, matchingCount: 11, nextWorkCursor: "next-work" },
+          ],
+        },
+      });
+    });
+    await page.goto("/library");
+    const item = page.getByRole("link", { name: hubWork.title, exact: true });
+    await expect(item).toBeVisible();
+    if (action === "page")
+      await page.getByRole("button", { name: "다음 업무", exact: true }).click();
+    else await item.click();
+    await expect(page.getByRole("link", { name: "로그인 화면으로" })).toBeVisible();
+    await expect(item).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "다시 불러오기", exact: true })).toHaveCount(0);
+  });
+
+  test(`lost team access during ${action} clears the stale page and refreshes the library`, async ({
+    page,
+  }) => {
+    let removed = false;
+    let refreshes = 0;
+    await page.route("**/api/**", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/api/me")
+        return route.fulfill({ json: { name: "합성 담당자", admin: false } });
+      if (url.pathname === "/api/workspaces") return route.fulfill({ json: [] });
+      if (url.pathname === "/api/session/workspace" || url.searchParams.has("workspaceId")) {
+        removed = true;
+        return route.fulfill({
+          status: 404,
+          json: { error: { code: "not_found", message: "문서함을 찾을 수 없습니다." } },
+        });
+      }
+      if (url.pathname !== "/api/overview") throw new Error("Unexpected request");
+      const view = hubOverview();
+      if (url.searchParams.has("afterTeam"))
+        return route.fulfill({
+          json: {
+            ...view,
+            teams: [
+              {
+                ...view.teams[0],
+                id: otherId,
+                workCount: 11,
+                matchingCount: 11,
+                nextWorkCursor: "next-work",
+              },
+            ],
+          },
+        });
+      if (removed) {
+        refreshes++;
+        if (action === "page" && refreshes === 1)
+          return route.fulfill({
+            status: 404,
+            json: { error: { code: "not_found", message: "문서함 목록 조회 실패" } },
+          });
+      }
+      view.teams[0].name = "남은 팀";
+      view.teams[0].works[0].title = "남은 업무";
+      return route.fulfill({ json: { ...view, nextTeamCursor: removed ? null : hubTeamId } });
+    });
+    await page.goto("/library");
+    await page.getByRole("button", { name: "다음 문서함", exact: true }).click();
+    const item = page.getByRole("link", { name: hubWork.title, exact: true });
+    await expect(item).toBeVisible();
+    if (action === "page") {
+      await page.getByRole("button", { name: "다음 업무", exact: true }).click();
+      await expect(page.getByRole("main").getByRole("alert")).toContainText(
+        "문서함 목록 조회 실패",
+      );
+      await expect(item).toHaveCount(0);
+      expect(refreshes).toBe(1);
+      await page.getByRole("button", { name: "다시 불러오기", exact: true }).click();
+    } else {
+      await item.click();
+      await expect(page.getByRole("main").getByRole("alert")).toContainText(
+        "팀 문서함을 열 수 없습니다",
+      );
+    }
+    await expect(page.getByRole("region", { name: "남은 팀", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "합성 업무 팀", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "이전 문서함", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "로그인 화면으로" })).toHaveCount(0);
+    expect(refreshes).toBe(action === "page" ? 2 : 1);
+  });
+}
+
 test("library replaces team/work pages and searches across unloaded teams", async ({ page }) => {
   const requests: URL[] = [];
   await page.route("**/api/**", async (route) => {
@@ -72,6 +179,75 @@ test("library replaces team/work pages and searches across unloaded teams", asyn
   await page.getByLabel("업무 검색").fill("마지막 팀");
   await expect(page.getByRole("region", { name: "마지막 팀", exact: true })).toBeVisible();
   expect(requests.at(-1)?.searchParams.get("afterTeam")).toBeNull();
+});
+
+test("work history is independent per group, survives a failed back request and resets on search", async ({
+  page,
+}) => {
+  let failBack = false;
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (route.request().method() !== "GET") throw new Error("Paging must not write");
+    if (url.pathname === "/api/me")
+      return route.fulfill({ json: { name: "합성 담당자", admin: false } });
+    if (url.pathname === "/api/workspaces") return route.fulfill({ json: [] });
+    if (url.pathname !== "/api/overview") throw new Error("Unexpected read");
+    const cursor = url.searchParams.get("afterWork");
+    if (failBack && cursor === "second") {
+      failBack = false;
+      return route.fulfill({
+        status: 503,
+        json: { error: { code: "unavailable", message: "이전 업무 조회 실패", retryable: false } },
+      });
+    }
+    const view = hubOverview();
+    const number = cursor === "third" ? 3 : cursor === "second" ? 2 : 1;
+    const team = (id: string, name: string) => ({
+      ...view.teams[0],
+      id,
+      name,
+      workCount: 21,
+      matchingCount: 21,
+      works: [{ ...hubWork, title: `${name} 업무 ${number}` }],
+      nextWorkCursor: number === 1 ? "second" : number === 2 ? "third" : null,
+    });
+    await route.fulfill({
+      json: {
+        ...view,
+        counts: { all: 42, todo: 42, published: 0 },
+        teams: [team(hubTeamId, "가팀"), team(otherId, "나팀")],
+      },
+    });
+  });
+  await page.goto("/library");
+  const group = page.getByRole("region", { name: "가팀", exact: true });
+  const other = page.getByRole("region", { name: "나팀", exact: true });
+  const previous = group.getByRole("button", { name: "이전 업무" });
+  const next = group.getByRole("button", { name: "다음 업무" });
+  await expect(previous).toBeDisabled();
+  await next.click();
+  await expect(group.getByText("가팀 업무 2", { exact: true })).toBeVisible();
+  await other.getByRole("button", { name: "다음 업무" }).click();
+  await next.click();
+  await expect(group.getByText("가팀 업무 3", { exact: true })).toBeVisible();
+  failBack = true;
+  await previous.click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("이전 업무 조회 실패");
+  await expect(group.getByText("가팀 업무 3", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "다시 불러오기", exact: true }).click();
+  await expect(group.getByText("가팀 업무 2", { exact: true })).toBeVisible();
+  await previous.press("Enter");
+  await expect(previous).toBeDisabled();
+  await expect(group.getByText("가팀 업무 1", { exact: true })).toBeVisible();
+  await expect(other.getByText("나팀 업무 2", { exact: true })).toBeVisible();
+  await page.getByLabel("업무 검색").fill("업무");
+  await expect(other.getByText("나팀 업무 1", { exact: true })).toBeVisible();
+  await expect(other.getByRole("button", { name: "이전 업무" })).toBeDisabled();
+  await next.click();
+  await expect(previous).toBeEnabled();
+  await page.getByRole("button", { name: "내가 할 일 42", exact: true }).click();
+  await expect(group.getByText("가팀 업무 1", { exact: true })).toBeVisible();
+  await expect(previous).toBeDisabled();
 });
 
 test("library ignores late searches and retains failed input for retry", async ({ page }) => {

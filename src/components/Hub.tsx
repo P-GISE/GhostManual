@@ -93,7 +93,7 @@ export function Hub() {
   };
   const [teamCursor, setTeamCursor] = useState<string | null>(null);
   const [back, setBack] = useState<(string | null)[]>([]);
-  const [workCursors, setWorkCursors] = useState<Record<string, string | null>>({});
+  const [workCursors, setWorkCursors] = useState<Record<string, string[]>>({});
   const [loading, setLoading] = useState(true);
   // 로그인 직후 첫 화면이라, 세션이 넘어오지 않았을 때의 진단을 여기서 남긴다.
   const { record } = useRequestDiagnostics();
@@ -102,8 +102,9 @@ export function Hub() {
   const [signedOut, setSignedOut] = useState(false);
   const [loadedKey, setLoadedKey] = useState("");
   const [reload, setReload] = useState(0);
+  const refreshNotice = useRef("");
   const [pendingGroup, setPendingGroup] = useState<string | null>(null);
-  const [retryWork, setRetryWork] = useState<{ id: string; cursor: string | null } | null>(null);
+  const [retryWork, setRetryWork] = useState<{ id: string; cursors: string[] } | null>(null);
   const key = JSON.stringify([query, filter, teamCursor, reload]);
   useEffect(() => {
     mounted.current = true;
@@ -118,7 +119,8 @@ export function Hub() {
     paging.current = true;
     setLoading(true);
     setFailed(false);
-    setError("");
+    setError(refreshNotice.current);
+    refreshNotice.current = "";
     setPendingGroup(null);
     setRetryWork(null);
     const timer = setTimeout(
@@ -188,7 +190,32 @@ export function Hub() {
     setBack(previous ? back.slice(0, -1) : [...back, teamCursor]);
     setTeamCursor(cursor);
   };
-  const loadWork = async (id: string, cursor: string | null) => {
+  const handleActionError = (cause: unknown, detail: string, workspaceId: string | null) => {
+    if (
+      cause instanceof HTTPError &&
+      cause.response.status === 404 &&
+      overview?.teams.some((team) => team.id === workspaceId) &&
+      z.object({ error: z.object({ code: z.literal("not_found") }) }).safeParse(cause.data).success
+    ) {
+      // 다른 문서함의 세션은 유효할 수 있다. 사라진 팀의 페이지 대신 첫 목록만 다시 요청한다.
+      resetSearch();
+      setOverview(null);
+      setWorkCursors({});
+      setRetryWork(null);
+      refreshNotice.current =
+        "팀 문서함을 열 수 없습니다. 현재 이용 가능한 문서함을 확인해 주세요.";
+      setReload((value) => value + 1);
+      return true;
+    }
+    setError(detail);
+    if (!(cause instanceof HTTPError) || cause.response.status !== 401) return false;
+    setOverview(null);
+    setRetryWork(null);
+    setFailed(true);
+    setSignedOut(true);
+    return true;
+  };
+  const loadWork = async (id: string, cursors: string[]) => {
     if (paging.current || navigating.current) return;
     paging.current = true;
     const version = ++generation.current;
@@ -197,6 +224,7 @@ export function Hub() {
     setRetryWork(null);
     setError("");
     const params = new URLSearchParams({ query, filter, workspaceId: id });
+    const cursor = cursors.at(-1);
     if (cursor) params.set("afterWork", cursor);
     try {
       const value = await read(`/api/overview?${params}`, overviewSchema);
@@ -212,12 +240,11 @@ export function Hub() {
             personal: current.personal?.id === id ? value.personal : current.personal,
           },
       );
-      setWorkCursors((current) => ({ ...current, [id]: cursor }));
+      setWorkCursors((current) => ({ ...current, [id]: cursors }));
     } catch (e) {
       const detail = await message(e);
       if (!mounted.current || version !== generation.current) return;
-      setError(detail);
-      setRetryWork({ id, cursor });
+      if (!handleActionError(e, detail, id)) setRetryWork({ id, cursors });
     } finally {
       if (mounted.current && version === generation.current) {
         paging.current = false;
@@ -231,13 +258,15 @@ export function Hub() {
     navigating.current = true;
     setSwitching(true);
     setError("");
+    let switchingTeam = true;
     try {
       await http.post("/api/session/workspace", { json: { workspaceId } });
+      switchingTeam = false;
       await http.post("/api/workspace/example", { json: { workspaceId } });
       if (mounted.current) setReload((value) => value + 1);
     } catch (e) {
       const detail = await message(e);
-      if (mounted.current) setError(detail);
+      if (mounted.current) handleActionError(e, detail, switchingTeam ? workspaceId : null);
     } finally {
       navigating.current = false;
       if (mounted.current) setSwitching(false);
@@ -262,11 +291,13 @@ export function Hub() {
         if (!mounted.current) return;
         navigating.current = false;
         setSwitching(false);
-        setError(detail);
+        handleActionError(e, detail, workspaceId);
       });
   };
-  const pager = (group: Group) =>
-    (group.matchingCount > 10 || workCursors[group.id]) && (
+  const pager = (group: Group) => {
+    const cursors = workCursors[group.id] ?? [];
+    if (group.matchingCount <= 10 && !cursors.length) return null;
+    return (
       <div className="actions">
         <span className="help">
           업무 {group.matchingCount}개 · 현재 {group.works.length}개 표시
@@ -274,25 +305,32 @@ export function Hub() {
         <button
           type="button"
           className="secondary"
-          disabled={busy || !workCursors[group.id]}
-          onClick={() => {
-            void loadWork(group.id, null);
-          }}
+          disabled={busy || !cursors.length}
+          onClick={() => void loadWork(group.id, [])}
         >
           처음 업무
         </button>
         <button
           type="button"
           className="secondary"
+          disabled={busy || !cursors.length}
+          onClick={() => void loadWork(group.id, cursors.slice(0, -1))}
+        >
+          이전 업무
+        </button>
+        <button
+          type="button"
+          className="secondary"
           disabled={busy || !group.nextWorkCursor}
           onClick={() => {
-            void loadWork(group.id, group.nextWorkCursor);
+            if (group.nextWorkCursor) void loadWork(group.id, [...cursors, group.nextWorkCursor]);
           }}
         >
           다음 업무
         </button>
       </div>
     );
+  };
   const rows = (group: Group, personal = false) => {
     const visible = group.works.map((work) => ({ work, state: taskState(work) }));
     return (
@@ -455,8 +493,9 @@ export function Hub() {
       {signedOut && (
         <>
           <p className="help">
-            이 브라우저에서 로그인 상태를 확인할 수 없습니다. 앱 안에서 연 경우 메뉴에서 Safari 또는
-            Chrome으로 이 주소를 열고 다시 로그인해 주세요.
+            이 브라우저에서 로그인 상태를 확인할 수 없습니다. 로그인이 만료되었거나 팀 접근 권한이
+            변경되었을 수 있습니다. 앱 안에서 연 경우 메뉴에서 Safari 또는 Chrome으로 이 주소를 열고
+            다시 로그인해 주세요.
           </p>
           <p>
             <Link href="/login">로그인 화면으로</Link>
@@ -470,7 +509,7 @@ export function Hub() {
           disabled={busy}
           onClick={() => {
             if (retryWork) {
-              void loadWork(retryWork.id, retryWork.cursor);
+              void loadWork(retryWork.id, retryWork.cursors);
             } else {
               setLoading(true);
               setReload((value) => value + 1);
