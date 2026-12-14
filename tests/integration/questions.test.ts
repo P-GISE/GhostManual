@@ -152,13 +152,30 @@ it("stores provider-validated evidence snapshots and rejects a version changed d
     const answer = await ask(owner, { question: "업무 계정 승인" }, "supported-fixture");
     expect(answer.status).toBe("partial");
     const evidence = answer.evidence[0];
-    expect(evidence).toBeDefined();
-    if (evidence) expect((await getEvidence(owner, evidence.id)).quote).toBe(evidence.quote);
+    if (!evidence) throw new Error("expected persisted evidence");
+    const saved = await getEvidence(owner, evidence.id);
+    expect(saved).toMatchObject({
+      quote: evidence.quote,
+      questionId: answer.id,
+      isOutdated: false,
+    });
+    const upper = evidence.id.toUpperCase();
+    expect(await getEvidence(owner, upper)).toEqual(saved);
+    const { shareWithNewReader } = await import("./mail-helper.ts");
+    const reader = await requireSession((await shareWithNewReader(owner, manual.id)).token);
+    const other = await requireSession((await createWorkspace()).token);
+    for (const viewer of [reader, other]) {
+      await expect(getEvidence(viewer, upper)).rejects.toMatchObject({
+        code: "not_found",
+        httpStatus: 404,
+      });
+    }
     changeVersion = true;
     await expect(
       ask(owner, { question: "업무 계정 승인" }, "changed-fixture"),
     ).rejects.toMatchObject({ code: "version_changed" });
     expect((await getQuestion(owner, answer.id)).isOutdated).toBe(true);
+    expect((await getEvidence(owner, upper)).isOutdated).toBe(true);
   } finally {
     setAITransportForTest(null);
     process.env["AI_ENABLED"] = "false";
