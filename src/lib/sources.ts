@@ -2,7 +2,7 @@ import { z } from "zod";
 import { type DbClient, transaction } from "./db.ts";
 import { AppError } from "./errors.ts";
 import { type SourceInput, SourceInputSchema } from "./schemas.ts";
-import { assertSession } from "./session.ts";
+import { assertSession, lockAccountSession } from "./session.ts";
 import { newId, RevisionIdSchema, type SessionContext, SourceIdSchema } from "./types.ts";
 
 const SourceViewSchema = z.object({
@@ -126,6 +126,22 @@ export async function getSource(ctx: SessionContext, id: string, revision?: numb
   return transaction(async (db) => {
     await assertSession(db, ctx);
     return sourceInTransaction(db, ctx, id, revision);
+  });
+}
+
+// Only identify a team the account can already open. The source stays in its own workspace.
+export async function findSourceTeam(ctx: SessionContext, id: string) {
+  if (ctx.role !== "owner" || !ctx.userId) return null;
+  return transaction(async (db) => {
+    await lockAccountSession(db, ctx);
+    const { rows } = await db.query<{ id: string; name: string }>(
+      `SELECT w.id, w.team_name AS name
+         FROM sources s JOIN workspaces w ON w.id = s.workspace_id
+         JOIN workspace_members m ON m.workspace_id = w.id AND m.user_id = $2
+        WHERE s.id = $1 AND w.id <> $3 AND w.team_name IS NOT NULL AND w.expires_at > now()`,
+      [id, ctx.userId, ctx.workspaceId],
+    );
+    return rows[0] ?? null;
   });
 }
 export async function updateSource(

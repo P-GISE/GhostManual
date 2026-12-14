@@ -65,9 +65,20 @@ test("a team admin invites a member, both work in the team library, and a remove
   await memberPage.getByLabel("업무 제목").fill("신입이 올린 업무");
   await memberPage
     .getByLabel("업무 내용", { exact: true })
-    .fill("승인을 확인하고 업무 계정을 발급합니다. ".repeat(10));
+    .fill(`${"승인을 확인하고 업무 계정을 발급합니다. ".repeat(150)}\n\n두 번째 문단입니다.`);
   await memberPage.getByRole("button", { name: "업무 등록", exact: true }).click();
   await expect(memberPage.getByRole("heading", { name: "신입이 올린 업무" })).toBeVisible();
+
+  const sourceLink = `${memberPage.url()}?upload=1#p2`;
+  await usePersonalSession(memberPage);
+  await memberPage.goto(sourceLink);
+  const switchToTeam = memberPage.getByRole("button", { name: "정산팀 문서함으로 전환해서 열기" });
+  await expect(switchToTeam).toBeVisible();
+  await expect(memberPage.getByText("신입이 올린 업무")).toHaveCount(0);
+  await switchToTeam.click();
+  await expect(memberPage.getByRole("heading", { name: "신입이 올린 업무" })).toBeVisible();
+  await expect(memberPage).toHaveURL(sourceLink);
+  await expect(memberPage.locator("#p2")).toBeInViewport();
 
   // 팀장의 내 문서함에 신입이 올린 업무가 올린 사람과 함께 보인다.
   await page.goto("/library");
@@ -96,11 +107,40 @@ test("a team admin invites a member, both work in the team library, and a remove
   // 내보내진 팀의 세션은 끝난다. 신입은 다시 로그인해야 하고, 팀의 업무는 더 보이지 않는다.
   await memberPage.goto("/library");
   await expect(memberPage.getByRole("link", { name: "로그인 화면으로" })).toBeVisible();
+  await expect(memberPage.getByText(/팀 접근 권한이 변경되었을 수 있습니다/)).toBeVisible();
   await expect(memberPage.getByText("신입이 올린 업무")).toHaveCount(0);
   await page.goto("/library");
   await expect(page.getByRole("link", { name: "신입이 올린 업무" })).toBeVisible();
   await context.close();
 });
+
+for (const status of [401, 404]) {
+  test(`a rejected team switch clears the stale source hint (${status})`, async ({ page }) => {
+    const id = "7b2ad36b-9c2b-4310-a48c-f5585680bc11";
+    const team = { id: "7b2ad36b-9c2b-4310-a48c-f5585680bc12", name: "이전팀" };
+    await page.route("**/api/session", (route) => route.fulfill({ json: { role: "owner" } }));
+    await page.route("**/api/workspaces", (route) => route.fulfill({ json: [] }));
+    await page.route(`**/api/sources/${id}`, (route) =>
+      route.fulfill({
+        status: 409,
+        json: { error: { code: "source_in_team", message: "팀 업무", retryable: false, team } },
+      }),
+    );
+    const message = status === 401 ? "로그인이 필요합니다." : "팀 문서함을 찾을 수 없습니다.";
+    await page.route("**/api/session/workspace", (route) =>
+      route.fulfill({
+        status,
+        json: { error: { code: status === 401 ? "unauthorized" : "not_found", message } },
+      }),
+    );
+    await page.goto(`/sources/${id}`);
+    await page.getByRole("button", { name: "이전팀 문서함으로 전환해서 열기" }).click();
+    await expect(page.getByRole("main").getByRole("alert")).toContainText(message);
+    await expect(page.getByText(/이전팀/)).toHaveCount(0);
+    const name = status === 401 ? "로그인 화면으로" : "내 문서함으로";
+    await expect(page.getByRole("main").getByRole("link", { name })).toBeVisible();
+  });
+}
 
 for (const loseResponse of [false, true]) {
   test(`moves a personal source with response loss=${loseResponse}`, async ({ page }) => {

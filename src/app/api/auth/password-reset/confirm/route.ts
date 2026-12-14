@@ -6,7 +6,7 @@ export async function POST(request: Request) {
   return endpoint(request, async () => {
     await limitRequest(request, "login");
     const input = z
-      .strictObject({ token: z.string().max(64), password: z.string().max(128) })
+      .strictObject({ token: z.string().max(64), password: z.string() })
       .parse(await readJson(request));
     await confirmPasswordReset(input.token, input.password);
     return clearSessionCookies(json({ reset: true }));
